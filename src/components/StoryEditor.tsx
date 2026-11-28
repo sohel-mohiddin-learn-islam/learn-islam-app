@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBackClose } from "@/lib/backButton";
 import { getFollowerIds, getFollowingIds, getProfile } from "@/lib/social";
+import { reportNaat } from "@/lib/naatReports";
 import { COLORS, STICKERS, TEXT_STYLES, getNaats, searchUsers, type Naat, type Overlay, type PickedAudio } from "@/lib/storyTools";
 import { getCloseFriendIds, setCloseFriend } from "@/lib/stories";
 import { overlayStyle } from "./OverlayLayer";
@@ -306,6 +307,7 @@ export default function StoryEditor({
                   <div key={n.id} className="flex items-center gap-3 py-2 border-b border-white/10">
                     <button onClick={() => playPreview(n)} className="w-10 h-10 rounded-full bg-white/10">{preview === n.id ? "⏸" : "▶"}</button>
                     <div className="flex-1 min-w-0"><p className="font-semibold truncate">{n.title}</p><p className="text-xs text-white/60 truncate">{n.artist}</p></div>
+                    <button onClick={() => reportNaat(n)} aria-label="Report" className="text-white/50 px-1">⚑</button>
                     <button onClick={() => { setAudio({ title: `${n.title} · ${n.artist}`, url: n.url }); setPanel(null); }} className="rounded-full bg-white text-black px-4 py-1.5 text-sm font-semibold">Use</button>
                   </div>
                 ))}

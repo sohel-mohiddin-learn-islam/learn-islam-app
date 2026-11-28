@@ -4,6 +4,7 @@ import { Image as ImageIcon, Camera, Video, ChevronRight } from "lucide-react";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { createPost, uploadThumbnail, uploadVideo } from "@/lib/posts";
+import { reportNaat } from "@/lib/naatReports";
 import { getNaats, searchUsers, type Naat } from "@/lib/storyTools";
 import { addStory } from "@/lib/stories";
 
@@ -320,6 +321,7 @@ export default function CreatePost() {
                     <div key={n.id} className="flex items-center gap-3 py-2 border-b border-white/10">
                       <button type="button" onClick={() => playNaat(n)} className="w-9 h-9 rounded-full bg-white/10">{playing === n.id ? "⏸" : "▶"}</button>
                       <div className="flex-1 min-w-0"><p className="truncate font-semibold text-sm">{n.title}</p><p className="text-xs text-white/50 truncate">{n.artist}</p></div>
+                      <button type="button" onClick={() => reportNaat(n)} aria-label="Report" className="text-white/50 px-1">⚑</button>
                       <button type="button" onClick={() => { setMusic({ title: `${n.title} · ${n.artist}`, url: n.url }); setOpen(""); }} className={`rounded-full px-3 py-1 text-xs font-semibold ${music?.url === n.url ? "bg-emerald-400 text-black" : "bg-white text-black"}`}>{music?.url === n.url ? "Selected" : "Use"}</button>
                     </div>
                   ))}

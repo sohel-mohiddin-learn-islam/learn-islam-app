@@ -33,6 +33,12 @@ service cloud.firestore {
       allow delete: if isAdmin() || (signedIn() && resource.data.ownerId == request.auth.uid);
     }
 
+    // Reports about a naat (copied / not the uploader's own): anyone signed in can report, only the admin reads
+    match /naatReports/{rid} {
+      allow create: if signedIn() && request.resource.data.reporterId == request.auth.uid;
+      allow read, delete: if isAdmin();
+    }
+
     // Reels
     match /posts/{postId} {
       allow read: if true;

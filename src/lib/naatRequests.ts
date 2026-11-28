@@ -15,6 +15,8 @@ export type NaatRequest = {
   proofUrl: string;
   proofType: "image" | "video" | "audio";
   proofNote: string;
+  writer: string;
+  source: string;
   paymentId: string;
   amount: number;
   status: "pending" | "approved" | "rejected";

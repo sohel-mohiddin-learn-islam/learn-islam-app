@@ -5,6 +5,7 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { ADMIN_EMAIL } from "@/lib/ads";
 import { approveNaatRequest, getAllNaatRequests, rejectNaatRequest, type NaatRequest } from "@/lib/naatRequests";
+import { dismissNaatReport, getNaatReports, takeDownNaat, type NaatReport } from "@/lib/naatReports";
 import VerifiedBadge, { markVerified } from "@/components/VerifiedBadge";
 
 type U = { uid: string; name: string; photo: string | null; verified: boolean };
@@ -21,6 +22,10 @@ export default function Admin() {
   const [busy, setBusy] = useState("");
   const isAdmin = !!user && user.email === ADMIN_EMAIL;
   const [reqs, setReqs] = useState<NaatRequest[]>([]);
+  const [reports, setReports] = useState<NaatReport[]>([]);
+  const loadReports = () => getNaatReports().then(setReports).catch(() => {});
+  useEffect(() => { if (isAdmin) loadReports(); }, [isAdmin]);
+  const takeDown = async (r: NaatReport) => { if (!confirm(`Remove “${r.title}” from the app?`)) return; try { await takeDownNaat(r.url); setMsg("Naat removed from the library."); } catch (e: any) { setMsg("Could not remove: " + (e?.code || e?.message || "")); } loadReports(); };
   const loadReqs = () => getAllNaatRequests().then(setReqs).catch(() => {});
   useEffect(() => { if (isAdmin) loadReqs(); }, [isAdmin]);
   const approveReq = async (r: NaatRequest) => { try { await approveNaatRequest(r); setMsg(`Approved “${r.title}”. It is now in the library.`); } catch (e: any) { setMsg("Could not approve: " + (e?.code || e?.message || "")); } loadReqs(); };
@@ -96,11 +101,26 @@ export default function Admin() {
       {msg && <p className="text-sm mb-2 text-primary">{msg}</p>}
       <div className="divide-y divide-border">{results.map((u) => <Row key={u.uid} u={u} />)}</div>
       {q.trim() && !results.length && <p className="text-sm text-foreground/50 py-3">No accounts found. Names match from the first letters.</p>}
+      <h2 className="font-bold mt-8 mb-2">Reported naats ({reports.length})</h2>
+      {reports.length === 0 && <p className="text-sm text-foreground/50">No reports.</p>}
+      {reports.map((r) => (
+        <div key={r.id} className="rounded-2xl border border-red-500/40 p-3 mb-3">
+          <p className="font-semibold">{r.title}</p>
+          <p className="text-sm mt-1">“{r.reason}”</p>
+          <audio controls preload="none" src={r.url} className="w-full mt-2" />
+          <div className="flex gap-2 mt-3">
+            <button onClick={() => takeDown(r)} className="flex-1 rounded-full bg-red-600 text-white py-2 font-semibold">Remove naat</button>
+            <button onClick={() => dismissNaatReport(r.id).then(loadReports)} className="flex-1 rounded-full bg-muted py-2 font-semibold">Dismiss</button>
+          </div>
+        </div>
+      ))}
+
       <h2 className="font-bold mt-8 mb-2">Naat requests ({reqs.filter((r) => r.status === "pending").length} waiting)</h2>
       {reqs.length === 0 && <p className="text-sm text-foreground/50">No requests yet.</p>}
       {reqs.map((r) => (
         <div key={r.id} className="rounded-2xl border border-border p-3 mb-3">
           <p className="font-semibold">{r.title} <span className="text-foreground/50 font-normal">· {r.artist || r.ownerName}</span></p>
+          <p className="text-xs text-foreground/60">Writer: {r.writer || "—"} · Source: {r.source || "—"}</p>
           <p className="text-xs text-foreground/60">By {r.ownerName} · ₹{r.amount} · payment {r.paymentId} · {r.status}{r.status === "rejected" ? ` (${r.refund === "done" ? "refunded" : "refund manually"})` : ""}</p>
           <audio controls preload="none" src={r.audioUrl} className="w-full mt-2" />
           <p className="text-xs mt-2 font-semibold">Proof ({r.proofType}):</p>

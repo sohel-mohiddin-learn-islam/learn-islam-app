@@ -16,6 +16,8 @@ export default function SubmitNaat() {
   const [audio, setAudio] = useState<File | null>(null);
   const [proof, setProof] = useState<File | null>(null);
   const [note, setNote] = useState("");
+  const [writer, setWriter] = useState("");
+  const [source, setSource] = useState("");
   const [own, setOwn] = useState(false);
   const [busy, setBusy] = useState("");
   const [percent, setPercent] = useState(0);
@@ -40,7 +42,7 @@ export default function SubmitNaat() {
           setBusy("Saving your request…");
           await createNaatRequest({ ...p.form, paymentId: r.paymentId });
           setPendingNaat(null);
-          setTitle(""); setArtist(""); setAudio(null); setProof(null); setNote(""); setOwn(false); up.current = {};
+          setTitle(""); setArtist(""); setAudio(null); setProof(null); setNote(""); setWriter(""); setSource(""); setOwn(false); up.current = {};
           alert("Payment received. Your naat is waiting for admin approval.");
           load(); return;
         }
@@ -60,6 +62,8 @@ export default function SubmitNaat() {
   const submit = async () => {
     setError("");
     if (!title.trim() || !audio) return setError("Add the naat title and its audio file.");
+    if (!writer.trim()) return setError("Write the name of the poet / writer of this naat.");
+    if (source.trim().length < 5) return setError("Tell us where this naat was first recorded or published (for example: recorded by me at home, my channel link).");
     if (!proof) return setError("Add a proof that this naat is yours (see the ideas below).");
     if (!own) return setError("Please confirm that this naat is your own.");
     if (!hasPaymentServer) return setError("Payments are not available right now.");
@@ -70,7 +74,7 @@ export default function SubmitNaat() {
       const proofType: "image" | "video" | "audio" = isImg(proof) ? "image" : proof.type.startsWith("audio/") ? "audio" : "video";
       if (!proofUrl) { setBusy("Uploading your proof…"); setPercent(0); proofUrl = proofType === "image" ? await uploadImage(proof) : await uploadVideo(proof, user.uid, setPercent); up.current.proof = { k: key(proof), u: proofUrl }; }
       setPercent(100); setBusy("Opening payment…");
-      const form = { ownerId: user.uid, ownerName: user.displayName || "Learn Islam User", title: title.trim(), artist: artist.trim() || user.displayName || "", audioUrl, proofUrl, proofType, proofNote: note.trim(), amount: NAAT_PRICE };
+      const form = { ownerId: user.uid, ownerName: user.displayName || "Learn Islam User", title: title.trim(), artist: artist.trim() || user.displayName || "", audioUrl, proofUrl, proofType, proofNote: note.trim(), writer: writer.trim(), source: source.trim(), amount: NAAT_PRICE };
       const linkId = await startBrowserPayment(NAAT_PRICE, `Naat: ${title.trim()}`, user.email, user.displayName);
       setPendingNaat({ linkId, form });
       await waitForPayment();
@@ -107,6 +111,10 @@ export default function SubmitNaat() {
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="Naat title" className={field} />
           <input value={artist} onChange={(e) => setArtist(e.target.value)} maxLength={60} placeholder="Reciter / artist name" className={field} />
         </div>
+        <div className="space-y-3 mb-3">
+          <input value={writer} onChange={(e) => setWriter(e.target.value)} maxLength={80} placeholder="Poet / writer of the naat" className={field} />
+          <input value={source} onChange={(e) => setSource(e.target.value)} maxLength={200} placeholder="Where was it first recorded / published? (e.g. recorded by me at home)" className={field} />
+        </div>
         {picker("Audio file", "🎵", audio, setAudio, "audio/*,.mp3,.m4a,.wav,.aac,.ogg", "MP3, M4A, WAV…")}
 
         <p className="text-sm font-semibold mt-5 mb-2">2 · Proof that it is yours</p>
@@ -123,7 +131,7 @@ export default function SubmitNaat() {
 
         <button type="button" onClick={() => setOwn((v) => !v)} className="w-full flex items-center gap-3 mt-4 text-left">
           <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${own ? "bg-emerald-400 text-black" : "bg-white/10"}`}>{own ? "✓" : ""}</span>
-          <span className="text-sm text-white/80">I confirm this naat is my own, or I have the right to share it, and the proof is genuine.</span>
+          <span className="text-sm text-white/80" onClick={(e) => { if ((e.target as HTMLElement).tagName === "A") e.stopPropagation(); }}>I confirm this naat is my own, or I have written permission to share it, and the proof is genuine. I accept the <a href="#/naat-terms" onClick={(e) => { e.preventDefault(); setLocation("/naat-terms"); }} className="underline text-emerald-300">naat terms</a>.</span>
         </button>
 
         <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-4 my-4 flex items-end justify-between">

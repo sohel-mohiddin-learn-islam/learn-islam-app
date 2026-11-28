@@ -54,6 +54,7 @@ const AITutor = lazy(() => import("@/pages/AITutor"));
 const Games = lazy(() => import("@/pages/Games"));
 const Admin = lazy(() => import("@/pages/Admin"));
 const SubmitNaat = lazy(() => import("@/pages/SubmitNaat"));
+const NaatTerms = lazy(() => import("@/pages/NaatTerms"));
 const queryClient = new QueryClient();
 
 const LoadingSpinner = () => (
@@ -142,6 +143,7 @@ function Router() {
           <Route path="/games" component={Games}/>
           <Route path="/admin" component={Admin}/>
           <Route path="/submit-naat" component={SubmitNaat}/>
+          <Route path="/naat-terms" component={NaatTerms}/>
           <Route component={NotFound}/>
         </Switch>
       </Suspense>

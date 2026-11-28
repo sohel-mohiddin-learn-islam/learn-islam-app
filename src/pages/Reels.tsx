@@ -13,6 +13,7 @@ import { follow as followUser, getFollowingIds } from "@/lib/social";
 import { db } from "@/lib/firebase";
 import { deleteDoc, doc, getDoc, setDoc } from "firebase/firestore";
 import { Plus } from "lucide-react";
+import { reportNaat } from "@/lib/naatReports";
 import { getActiveAds, type Ad } from "@/lib/ads";
 import { deviceInfo } from "@/lib/analytics";
 
@@ -354,7 +355,7 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
             <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
               {reel.extra?.location && <span className="bg-black/40 rounded-full px-2 py-0.5">📍 {reel.extra.location}</span>}
               {reel.extra?.aiLabel && <span className="bg-black/40 rounded-full px-2 py-0.5">✨ AI info</span>}
-              {reel.extra?.naat?.title ? <span className="bg-black/40 rounded-full px-2 py-0.5">🎵 {reel.extra.naat.title}</span> : reel.extra?.audioName && <span className="bg-black/40 rounded-full px-2 py-0.5">🎵 {reel.extra.audioName}</span>}
+              {reel.extra?.naat?.title ? <span className="bg-black/40 rounded-full px-2 py-0.5">🎵 {reel.extra.naat.title} <button onClick={() => reportNaat(reel.extra.naat)} aria-label="Report this naat" className="ml-1 opacity-70">⚑</button></span> : reel.extra?.audioName && <span className="bg-black/40 rounded-full px-2 py-0.5">🎵 {reel.extra.audioName}</span>}
               {reel.extra?.link && /^https?:\/\//.test(reel.extra.link) && (
                 <a href={reel.extra.link} target="_blank" rel="noopener noreferrer" className="bg-black/40 rounded-full px-2 py-0.5 text-sky-300 max-w-[60vw] truncate">🔗 {reel.extra.link.replace(/^https?:\/\//, "")}</a>
               )}
