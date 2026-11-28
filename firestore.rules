@@ -217,6 +217,11 @@ service cloud.firestore {
         allow update: if signedIn() &&
           request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']);
+        // the receiver opens a view-once photo/video: it is marked opened and its link removed (nothing else)
+        allow update: if signedIn() &&
+          request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants &&
+          resource.data.get('once', false) == true && resource.data.from != request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['onceOpened', 'media']);
       }
     }
 

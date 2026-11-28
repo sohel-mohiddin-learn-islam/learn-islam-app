@@ -81,7 +81,7 @@ function sendChunk(
 async function chunkedUpload(
   file: File | Blob,
   fileName: string,
-  resource: "video" | "image",
+  resource: "video" | "image" | "raw",
   onProgress?: ProgressFn
 ): Promise<any> {
   const url = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${resource}/upload`;
@@ -332,4 +332,11 @@ export async function deletePost(
 /** Hide a post from the profile and feed (or bring it back) without deleting it. */
 export async function setArchived(postId: string, archived: boolean) {
   await updateDoc(doc(db, "posts", postId), { archived });
+}
+
+/** Any other file (PDF, Word, zip…) — stored as a raw file. */
+export async function uploadRaw(file: File, onProgress?: ProgressFn): Promise<string> {
+  const data = await chunkedUpload(file, file.name || "file", "raw", onProgress);
+  if (!data.secure_url) throw new Error("Could not upload the file.");
+  return data.secure_url;
 }

@@ -89,14 +89,15 @@ export function watchGroupMessages(gid: string, cb: (m: Message[]) => void): Uns
   );
 }
 
-export async function sendGroupMessage(me: string, g: Group, text: string, reply?: { id: string; from: string; text: string } | null) {
-  const clean = text.trim();
+export async function sendGroupMessage(me: string, g: Group, text: string, reply?: { id: string; from: string; text: string } | null, extra?: { media: NonNullable<Message["media"]>; label: string }) {
+  const clean = text.trim() || extra?.label || "";
   if (!clean) return;
   await addDoc(collection(db, "groups", g.id, "messages"), {
     from: me,
     text: clean.slice(0, 2000),
     createdAt: serverTimestamp(),
     ...(reply ? { replyTo: { id: reply.id, from: reply.from, text: reply.text.slice(0, 120) } } : {}),
+    ...(extra ? { media: extra.media } : {}),
     ...(g.disappear ? { expiresAt: Date.now() + g.disappear * 1000 } : {}),
   });
   await updateDoc(doc(db, "groups", g.id), {

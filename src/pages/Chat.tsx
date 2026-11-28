@@ -2,11 +2,12 @@ import VerifiedBadge from "@/components/VerifiedBadge";
 import { Reactable, ReplyQuote } from "@/components/Reactions";
 import ForwardSheet from "@/components/ForwardSheet";
 import RichText from "@/components/RichText";
-import { uploadImage } from "@/lib/posts";
+import { AttachButton, MediaBubble, Viewer } from "@/components/ChatMedia";
+import { mediaLabel, uploadChatFile, type ChatMedia } from "@/lib/chatMedia";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useRoute } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
-import { FONTS, THEMES, deleteChatMessage, useHiddenMessages, markRead, parseReelMessage, sendMessage, setTyping, visibleMessages, watchChat, watchMessages, watchSettings, type ChatSettings, type Message } from "@/lib/chat";
+import { FONTS, THEMES, deleteChatMessage, openOnceMessage, useHiddenMessages, markRead, parseReelMessage, sendMessage, setTyping, visibleMessages, watchChat, watchMessages, watchSettings, type ChatSettings, type Message } from "@/lib/chat";
 import { startCall } from "@/components/CallManager";
 import { deleteDoc, doc as fdoc } from "firebase/firestore";
 import { getProfile, type UserProfile } from "@/lib/social";
@@ -63,6 +64,23 @@ export default function Chat() {
   const [otherTyping, setOtherTyping] = useState(0);
   const lastTypingSent = useRef(0);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [pct, setPct] = useState(0);
+  const [onceView, setOnceView] = useState<ChatMedia | null>(null);
+  const openOnce = async (m: Message) => {
+    if (!user || !m.media || m.onceOpened) return;
+    setOnceView(m.media);
+    try { await openOnceMessage(user.uid, other, m.id); } catch { /* the link may stay; the viewer still closes normally */ }
+  };
+  const sendFile = async (f: File, once: boolean) => {
+    if (!user) return;
+    setPhotoBusy(true); setPct(0); setError("");
+    try {
+      const media = await uploadChatFile(f, setPct);
+      await sendMessage(user.uid, other, "", replyTo, { media, once, label: mediaLabel(media.kind, media.name, once) });
+      setReplyTo(null); if (!messages.length) setListenKey((k) => k + 1);
+    } catch (err: any) { setError(err?.message || "Could not send the file."); }
+    setPhotoBusy(false);
+  };
   const [st, setSt] = useState<ChatSettings>({ theme: "default", font: "default", disappear: 0, muted: {}, general: {}, nicks: {}, clearedAt: {} });
   const [tick, setTick] = useState(0);
   const [hiddenIds, hideMsg] = useHiddenMessages(`chat_${[user?.uid || "", other].sort().join("_")}`);
@@ -159,7 +177,7 @@ export default function Chat() {
           return (
             <div key={m.id}>
               <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                <Reactable path={["chats", [user.uid, other].sort().join("_"), "messages", m.id]} uid={user.uid} mine={mine} reactions={m.reactions} text={reel ? undefined : m.text} onReply={() => setReplyTo({ id: m.id, from: m.from, text: reel ? "🎬 Reel" : m.text })} onForward={() => setFwd(m.text)} onDeleteMe={() => hideMsg(m.id)} onDeleteAll={mine ? () => { deleteChatMessage(user.uid, other, m.id).catch(() => {}); } : undefined}>
+                <Reactable path={["chats", [user.uid, other].sort().join("_"), "messages", m.id]} uid={user.uid} mine={mine} reactions={m.reactions} text={reel || m.media ? undefined : m.text} onReply={() => setReplyTo({ id: m.id, from: m.from, text: reel ? "🎬 Reel" : m.text })} onForward={m.media ? undefined : () => setFwd(m.text)} onDeleteMe={() => hideMsg(m.id)} onDeleteAll={mine ? () => { deleteChatMessage(user.uid, other, m.id).catch(() => {}); } : undefined}>
                 {reel && !hidden ? (
                   <ReelPreview
                     id={reel.id}
@@ -176,7 +194,7 @@ export default function Chat() {
                     style={mine && bubble ? { backgroundColor: bubble } : undefined}
                   >
                     {m.replyTo && !hidden && <ReplyQuote name={m.replyTo.from === user.uid ? "You" : title} text={m.replyTo.text} />}
-                    {hidden ? <i className="opacity-70">Message hidden</i> : <RichText text={m.text} />}
+                    {hidden ? <i className="opacity-70">Message hidden</i> : m.media ? <MediaBubble m={m} mine={mine} onOpenOnce={openOnce} /> : <RichText text={m.text} />}
                     {mine && <span className={`float-right ml-2 mt-1 text-[10px] ${otherRead >= m.createdAt ? "text-sky-300" : "opacity-60"}`}>{otherRead >= m.createdAt ? "✓✓" : "✓"}</span>}
                   </div>
                 )}
@@ -198,19 +216,10 @@ export default function Chat() {
           <button onClick={() => setReplyTo(null)} className="text-xl px-1" aria-label="Cancel reply">✕</button>
         </div>
       )}
+      {onceView && <Viewer media={onceView} once onClose={() => setOnceView(null)} />}
       {fwd && <ForwardSheet text={fwd} onClose={() => setFwd(null)} />}
       <div className="flex gap-2 p-3 border-t border-border items-center w-full max-w-full overflow-hidden">
-        <label className={`text-2xl cursor-pointer ${photoBusy ? "opacity-40" : ""}`} aria-label="Send a photo">
-          📷
-          <input type="file" accept="image/*" className="hidden" disabled={photoBusy} onChange={async (e) => {
-            const f = e.target.files?.[0]; e.target.value = "";
-            if (!f || !user) return;
-            setPhotoBusy(true); setError("");
-            try { const url = await uploadImage(f); await sendMessage(user.uid, other, url, replyTo); setReplyTo(null); if (!messages.length) setListenKey((k) => k + 1); }
-            catch (err: any) { setError(err?.message || "Could not send the photo."); }
-            setPhotoBusy(false);
-          }} />
-        </label>
+        <AttachButton onPick={sendFile} allowOnce busy={photoBusy} percent={pct} />
         <input
           value={text}
           onChange={(e) => {

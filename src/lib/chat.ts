@@ -14,6 +14,7 @@ import {
   type Unsubscribe,
 } from "firebase/firestore";
 
+import { deleteField } from "firebase/firestore";
 import { db } from "./firebase";
 import { isFollowing } from "./social";
 import { notify } from "./notifications";
@@ -90,7 +91,7 @@ export async function moveChat(me: string, other: string, toGeneral: boolean) {
   }
 }
 
-export type Message = { id: string; from: string; text: string; createdAt: number; expiresAt?: number; reactions?: Record<string, string>; replyTo?: { id: string; from: string; text: string } };
+export type Message = { media?: { kind: "image" | "video" | "audio" | "file"; url: string; name: string; size: number; mime: string }; once?: boolean; onceOpened?: number; id: string; from: string; text: string; createdAt: number; expiresAt?: number; reactions?: Record<string, string>; replyTo?: { id: string; from: string; text: string } };
 
 export const chatIdFor = (a: string, b: string) => [a, b].sort().join("_");
 
@@ -109,8 +110,9 @@ export async function assertCanMessage(me: string, other: string) {
 }
 
 export type ReplyRef = { id: string; from: string; text: string };
-export async function sendMessage(me: string, other: string, text: string, reply?: ReplyRef | null) {
-  const clean = text.trim();
+export type SendExtra = { media: NonNullable<Message["media"]>; once?: boolean; label: string };
+export async function sendMessage(me: string, other: string, text: string, reply?: ReplyRef | null, extra?: SendExtra) {
+  const clean = text.trim() || extra?.label || "";
   if (!clean) return;
   await assertCanMessage(me, other);
   const id = chatIdFor(me, other);
@@ -133,6 +135,7 @@ export async function sendMessage(me: string, other: string, text: string, reply
     text: clean.slice(0, 2000),
     createdAt: serverTimestamp(),
     ...(reply ? { replyTo: { id: reply.id, from: reply.from, text: reply.text.slice(0, 120) } } : {}),
+    ...(extra ? { media: extra.media, ...(extra.once ? { once: true } : {}) } : {}),
     ...(disappear ? { expiresAt: Date.now() + disappear * 1000 } : {}),
   });
   // alert the other person (shows in their notifications and as a phone alert while the app is running)
@@ -238,3 +241,7 @@ export function useHiddenMessages(k: string): [Set<string>, (id: string) => void
 /** "Delete for everyone": only the sender can do this (Firestore rules enforce it). */
 export const deleteChatMessage = (me: string, other: string, id: string) =>
   deleteDoc(doc(db, "chats", [me, other].sort().join("_"), "messages", id));
+
+/** The receiver opens a view-once photo/video: it is marked opened and the link is removed from the message. */
+export const openOnceMessage = (me: string, other: string, id: string) =>
+  updateDoc(doc(db, "chats", chatIdFor(me, other), "messages", id), { onceOpened: Date.now(), "media.url": deleteField() });
