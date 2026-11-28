@@ -1,7 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { registerPlugin } from "@capacitor/core";
 import { safeUrl } from "@/lib/safeUrl";
 import { kindOf, type ChatMedia } from "@/lib/chatMedia";
 import type { Message } from "@/lib/chat";
+
+// Android only: while a view-once item is open the screen cannot be captured or recorded (it shows black)
+const ScreenSecure = registerPlugin<{ enable(): Promise<void>; disable(): Promise<void> }>("ScreenSecure");
 
 const fmtSize = (b: number) => (b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB");
 
@@ -52,12 +56,20 @@ export function AttachButton({ onPick, allowOnce, busy, percent }: { onPick: (f:
 
 /** Full-screen viewer, used for view-once media and for opening photos. */
 export function Viewer({ media, once, onClose }: { media: ChatMedia; once?: boolean; onClose: () => void }) {
+  const [ready, setReady] = useState(!once);
+  useEffect(() => {
+    if (!once) return;
+    let alive = true;
+    ScreenSecure.enable().catch(() => {}).finally(() => { if (alive) setReady(true); });
+    return () => { alive = false; ScreenSecure.disable().catch(() => {}); };
+  }, [once]);
+  if (!ready) return <div className="fixed inset-0 z-[10000] bg-black" />;
   return (
     <div className="fixed inset-0 z-[10000] bg-black flex items-center justify-center" onClick={media.kind === "image" ? onClose : undefined}>
       {media.kind === "image" ? <img src={media.url} alt="" className="max-w-full max-h-full object-contain select-none" onContextMenu={(e) => e.preventDefault()} />
         : <video src={media.url} autoPlay playsInline controls={!once} controlsList="nodownload noplaybackrate" onEnded={once ? onClose : undefined} className="max-w-full max-h-full" onContextMenu={(e) => e.preventDefault()} />}
       <button onClick={onClose} className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/20 text-white text-xl" aria-label="Close">✕</button>
-      {once && <span className="absolute top-5 left-4 text-white/90 text-sm bg-white/15 rounded-full px-3 py-1">🔒 View once</span>}
+      {once && <span className="absolute top-5 left-4 text-white/90 text-sm bg-white/15 rounded-full px-3 py-1">🔒 View once · screenshots blocked</span>}
     </div>
   );
 }
