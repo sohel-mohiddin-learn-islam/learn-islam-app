@@ -8,7 +8,7 @@ import { searchUsers } from "@/lib/storyTools";
 import { addStory } from "@/lib/stories";
 
 // defined outside the page so typing in it does not lose focus
-const Field = (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} className="w-full bg-muted rounded-xl px-3 py-2.5 outline-none mb-3" />;
+const Field = (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} className="w-full rounded-xl bg-white/[0.06] border border-white/10 focus:border-emerald-400/70 px-4 py-3 text-white placeholder:text-white/35 outline-none transition mb-3 [color-scheme:dark]" />;
 
 export default function CreatePost() {
   const { user } = useAuth();
@@ -207,73 +207,85 @@ export default function CreatePost() {
   };
 
   const Toggle = ({ on, set, label, sub, disabled }: { on: boolean; set: (v: boolean) => void; label: string; sub?: string; disabled?: boolean }) => (
-    <button type="button" disabled={disabled || uploading} onClick={() => set(!on)} className="w-full flex items-center gap-3 py-3 text-left">
-      <span className="flex-1"><span className="block">{label}</span>{sub && <span className="block text-xs text-foreground/50 mt-0.5">{sub}</span>}</span>
-      <span className={`w-11 h-6 rounded-full p-0.5 transition shrink-0 ${on ? "bg-primary" : "bg-muted-foreground/30"}`}><span className={`block w-5 h-5 rounded-full bg-white transition ${on ? "translate-x-5" : ""}`} /></span>
+    <button type="button" disabled={disabled || uploading} onClick={() => set(!on)} className="w-full flex items-center gap-3 px-4 py-3.5 text-left disabled:opacity-40">
+      <span className="flex-1"><span className="block">{label}</span>{sub && <span className="block text-xs text-white/45 mt-0.5">{sub}</span>}</span>
+      <span className={`w-11 h-6 rounded-full p-0.5 transition shrink-0 ${on ? "bg-emerald-400" : "bg-white/20"}`}><span className={`block w-5 h-5 rounded-full bg-white transition ${on ? "translate-x-5" : ""}`} /></span>
     </button>
   );
   const RowBtn = ({ k, icon, label, value }: { k: typeof open; icon: string; label: string; value?: string }) => (
-    <button type="button" onClick={() => toggle(k)} className="w-full flex items-center gap-3 py-3.5 text-left">
-      <span className="w-6 text-center text-lg">{icon}</span>
+    <button type="button" onClick={() => toggle(k)} className="w-full flex items-center gap-3 px-4 py-3.5 text-left">
+      <span className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center">{icon}</span>
       <span className="flex-1">{label}</span>
-      {value && <span className="text-sm text-foreground/50 truncate max-w-[45%]">{value}</span>}
-      <ChevronRight className={`w-5 h-5 text-foreground/40 transition ${open === k ? "rotate-90" : ""}`} />
+      {value && <span className="text-sm text-emerald-300/90 truncate max-w-[45%]">{value}</span>}
+      <ChevronRight className={`w-5 h-5 text-white/40 transition ${open === k ? "rotate-90" : ""}`} />
     </button>
+  );
+  const Card = ({ title, children }: { title?: string; children: React.ReactNode }) => (
+    <div className="mb-4">
+      {title && <p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 px-1">{title}</p>}
+      <div className="rounded-2xl bg-white/[0.06] border border-white/10 divide-y divide-white/10 overflow-hidden">{children}</div>
+    </div>
   );
 
   return (
-    <div className="min-h-full bg-background text-foreground">
+    <div className="min-h-full text-white" style={{ background: "radial-gradient(1200px 500px at 50% -10%, #0f5a47 0%, #0a1b2e 45%, #060b16 100%)" }}>
       <input ref={fileInputRef} type="file" accept="video/*,.mp4,.mov,.webm,application/octet-stream" onChange={handleFileChange} className="hidden" />
       <input ref={thumbInputRef} type="file" accept="image/*" onChange={handleThumbFile} className="hidden" />
-      <div className="max-w-lg mx-auto pb-2">
-        <div className="flex items-center gap-4 px-4 py-3 sticky top-0 bg-background z-10">
-          <button onClick={() => (preview ? removeVideo() : setLocation("/reels"))} disabled={uploading} className="text-2xl" aria-label="Back">←</button>
-          <h1 className="text-lg font-bold">New reel</h1>
+      <div className="max-w-lg mx-auto">
+        <div className="flex items-center gap-3 px-4 py-3 sticky top-0 z-10 backdrop-blur-md bg-[#060b16]/70">
+          <button onClick={() => (preview ? removeVideo() : setLocation("/reels"))} disabled={uploading} className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-lg" aria-label="Back">←</button>
+          <h1 className="text-lg font-semibold">New reel</h1>
+          <span className="ml-auto text-[11px] tracking-wide uppercase rounded-full bg-emerald-400/15 text-emerald-300 px-2.5 py-1">Creator Studio</span>
         </div>
 
-        {!preview ? (
-          <div className="px-4">
-            <button onClick={() => fileInputRef.current?.click()} className="w-full aspect-[9/12] rounded-2xl border-2 border-dashed border-border bg-card flex flex-col items-center justify-center gap-3">
-              <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center"><Video className="w-8 h-8 text-primary" /></div>
-              <p className="font-semibold">Select a video</p>
-              <p className="text-sm text-foreground/60">MP4 and other video formats · up to 100 MB</p>
+        <div className="px-4 pt-2">
+          {!preview ? (
+            <button onClick={() => fileInputRef.current?.click()} className="w-full rounded-3xl border-2 border-dashed border-white/20 bg-white/[0.04] py-16 flex flex-col items-center justify-center gap-3 mb-4">
+              <div className="w-20 h-20 rounded-full flex items-center justify-center" style={{ background: "linear-gradient(135deg,#34d399,#6366f1)" }}><Video className="w-9 h-9 text-white" /></div>
+              <p className="text-lg font-semibold">Select a video</p>
+              <p className="text-sm text-white/50">MP4, MOV, WebM · up to 100 MB</p>
             </button>
-          </div>
-        ) : (
-          <div className="flex justify-center px-4">
-            <div className="relative w-44 aspect-[9/16] rounded-3xl overflow-hidden bg-black">
-              {thumbPreview && open !== "cover" ? <img src={thumbPreview} alt="" className="w-full h-full object-cover" /> : <video ref={videoRef} src={preview} controls={open === "cover"} playsInline muted preload="metadata" className="w-full h-full object-cover" />}
-              <button type="button" onClick={() => toggle("cover")} className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-black/60 text-white text-sm rounded-full px-3 py-1 whitespace-nowrap">Edit cover</button>
+          ) : (
+            <div className="flex items-center gap-4 mb-4">
+              <div className="relative w-36 shrink-0 aspect-[9/16] rounded-3xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-emerald-900/40">
+                {thumbPreview && open !== "cover" ? <img src={thumbPreview} alt="" className="w-full h-full object-cover" /> : <video ref={videoRef} src={preview} controls={open === "cover"} playsInline muted preload="metadata" className="w-full h-full object-cover" />}
+              </div>
+              <div className="flex-1 min-w-0 space-y-2">
+                <p className="text-xs text-white/50 truncate">{file?.name}</p>
+                <p className="text-xs text-white/50">{file ? (file.size / 1048576).toFixed(1) + " MB" : ""}</p>
+                <button type="button" onClick={() => toggle("cover")} className="w-full rounded-xl bg-white/10 py-2 text-sm font-semibold">🖼️ Edit cover</button>
+                <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading} className="w-full rounded-xl bg-white/10 py-2 text-sm font-semibold">🔁 Change video</button>
+              </div>
+            </div>
+          )}
+
+          {preview && open === "cover" && (
+            <div className="mb-4 p-3 rounded-2xl bg-white/[0.06] border border-white/10 text-sm flex flex-col gap-2">
+              <p className="text-xs text-white/60">Pause the preview on the frame you want, then tap “Use current frame”.</p>
+              <button type="button" onClick={captureFrame} className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/10"><Camera className="w-4 h-4" /> Use current frame</button>
+              <button type="button" onClick={() => thumbInputRef.current?.click()} className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/10"><ImageIcon className="w-4 h-4" /> Choose a picture</button>
+              {thumbPreview && <button type="button" onClick={clearThumb} className="text-left text-red-300 px-1">Remove cover</button>}
+            </div>
+          )}
+
+          <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-4 mb-4">
+            <textarea value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Write a caption and add hashtags…" maxLength={500} rows={3} disabled={uploading} className="w-full bg-transparent resize-none outline-none text-base text-white placeholder:text-white/35" />
+            <div className="flex items-center gap-2 pt-2 border-t border-white/10">
+              <button type="button" onClick={() => setCaption((c) => (c && !/\s$/.test(c) ? c + " #" : c + "#"))} className="px-3 py-1.5 rounded-full bg-white/10 text-sm font-semibold"># Hashtags</button>
+              <span className="ml-auto text-xs text-white/40">{caption.length}/500</span>
             </div>
           </div>
-        )}
 
-        {preview && open === "cover" && (
-          <div className="mx-4 mt-3 p-3 rounded-2xl bg-card border border-border text-sm flex flex-col gap-2">
-            <p className="text-xs text-foreground/60">Pause the preview on the frame you want, then tap “Use current frame”.</p>
-            <button type="button" onClick={captureFrame} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted"><Camera className="w-4 h-4" /> Use current frame</button>
-            <button type="button" onClick={() => thumbInputRef.current?.click()} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted"><ImageIcon className="w-4 h-4" /> Choose a picture</button>
-            {thumbPreview && <button type="button" onClick={clearThumb} className="text-left text-red-400 px-1">Remove cover</button>}
-          </div>
-        )}
-
-        <div className="px-4 mt-4">
-          <textarea value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Write a caption and add hashtags…" maxLength={500} rows={3} disabled={uploading} className="w-full bg-transparent resize-none outline-none text-base" />
-          <div className="flex items-center gap-2 mb-1">
-            <button type="button" onClick={() => setCaption((c) => (c && !/\s$/.test(c) ? c + " #" : c + "#"))} className="px-3 py-1.5 rounded-xl bg-muted text-sm font-semibold"># Hashtags</button>
-            <span className="ml-auto text-xs text-foreground/40">{caption.length}/500</span>
-          </div>
-
-          <div className="divide-y divide-border border-t border-border mt-3">
+          <Card title="Add details">
             <div>
               <RowBtn k="tag" icon="👤" label="Tag people" value={tagged.length ? `${tagged.length} tagged` : ""} />
               {open === "tag" && (
-                <div className="pb-3">
-                  {tagged.length > 0 && <div className="flex flex-wrap gap-2 mb-2">{tagged.map((t) => <button key={t.uid} onClick={() => setTagged((x) => x.filter((y) => y.uid !== t.uid))} className="px-2.5 py-1 rounded-full bg-primary/15 text-sm">{t.name} ✕</button>)}</div>}
+                <div className="px-4 pb-3">
+                  {tagged.length > 0 && <div className="flex flex-wrap gap-2 mb-2">{tagged.map((t) => <button key={t.uid} onClick={() => setTagged((x) => x.filter((y) => y.uid !== t.uid))} className="px-2.5 py-1 rounded-full bg-emerald-400/20 text-emerald-200 text-sm">{t.name} ✕</button>)}</div>}
                   <Field value={tagQ} onChange={(e) => searchTag(e.target.value)} placeholder="Search a name…" />
                   {tagRes.map((u) => (
                     <button key={u.uid} type="button" onClick={() => { if (!tagged.some((t) => t.uid === u.uid) && tagged.length < 10) setTagged((x) => [...x, { uid: u.uid, name: u.name }]); setTagQ(""); setTagRes([]); }} className="w-full flex items-center gap-3 py-1.5 text-left">
-                      <span className="w-8 h-8 rounded-full bg-muted overflow-hidden flex items-center justify-center">{u.photo ? <img src={u.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>{u.name}
+                      <span className="w-8 h-8 rounded-full bg-white/10 overflow-hidden flex items-center justify-center">{u.photo ? <img src={u.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>{u.name}
                     </button>
                   ))}
                 </div>
@@ -281,45 +293,44 @@ export default function CreatePost() {
             </div>
             <div>
               <RowBtn k="location" icon="📍" label="Add location" value={location} />
-              {open === "location" && <Field value={location} onChange={(e) => setLocation_(e.target.value)} placeholder="City or place" maxLength={80} />}
+              {open === "location" && <div className="px-4"><Field value={location} onChange={(e) => setLocation_(e.target.value)} placeholder="City or place" maxLength={80} /></div>}
             </div>
             <div>
               <RowBtn k="link" icon="🔗" label="Add link" value={link.replace(/^https?:\/\//, "")} />
-              {open === "link" && <Field value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" inputMode="url" maxLength={300} />}
+              {open === "link" && <div className="px-4"><Field value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" inputMode="url" maxLength={300} /></div>}
             </div>
             <div>
               <RowBtn k="audio" icon="🎵" label="Rename audio" value={audioName || "Original audio"} />
-              {open === "audio" && <Field value={audioName} onChange={(e) => setAudioName(e.target.value)} placeholder="Original audio" maxLength={60} />}
+              {open === "audio" && <div className="px-4"><Field value={audioName} onChange={(e) => setAudioName(e.target.value)} placeholder="Original audio" maxLength={60} /></div>}
             </div>
-            <Toggle on={aiLabel} set={setAiLabel} label="✨ Add AI label" sub="Required for realistic photos and videos made with AI. People will see it on your content." />
-          </div>
+            <Toggle on={aiLabel} set={setAiLabel} label="✨ Add AI label" sub="Required for realistic photos and videos made with AI." />
+          </Card>
 
-          <div className="border-t-8 border-muted/60 -mx-4 px-4 mt-1 divide-y divide-border">
-            <button type="button" disabled={uploading} onClick={() => setAudience((a) => (a === "everyone" ? "followers" : "everyone"))} className="w-full flex items-center gap-3 py-3.5 text-left">
-              <span className="w-6 text-center text-lg">👁️</span><span className="flex-1">Audience</span>
-              <span className="text-sm text-foreground/50">{audience === "everyone" ? "Everyone" : "Followers only"}</span><ChevronRight className="w-5 h-5 text-foreground/40" />
-            </button>
+          <Card title="Share settings">
+            <div className="p-3 flex gap-2">
+              {([["everyone", "🌍 Everyone"], ["followers", "👥 Followers"]] as const).map(([k, t]) => (
+                <button key={k} type="button" disabled={uploading} onClick={() => setAudience(k)} className={`flex-1 rounded-xl py-2.5 text-sm border transition ${audience === k ? "bg-emerald-400 text-black border-emerald-300 font-bold" : "bg-white/[0.06] border-white/10"}`}>{t}</button>
+              ))}
+            </div>
             <Toggle on={schedule} set={setSchedule} label="🕒 Schedule this reel" sub="It appears for others at the time you pick." />
-            {schedule && <div className="py-2"><Field type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></div>}
+            {schedule && <div className="px-4 pt-3"><Field type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></div>}
             <Toggle on={shareStory} set={setShareStory} label="⭕ Also share to your story" disabled={schedule} />
-          </div>
+          </Card>
 
-          <div className="border-t-8 border-muted/60 -mx-4 px-4 divide-y divide-border">
-            <p className="py-2.5 text-sm font-semibold text-foreground/60">How others can interact with your reel</p>
-            <Toggle on={hideLikes} set={setHideLikes} label="Hide like count on this reel" />
-            <Toggle on={hideShares} set={setHideShares} label="Hide share count on this reel" sub="Only you will see the number of likes and shares on this reel." />
+          <Card title="How others can interact">
+            <Toggle on={hideLikes} set={setHideLikes} label="Hide like count" />
+            <Toggle on={hideShares} set={setHideShares} label="Hide share count" sub="Only you will see the numbers on this reel." />
             <Toggle on={commentsOff} set={setCommentsOff} label="Turn off commenting" />
-          </div>
+          </Card>
 
-          {error && <div className="mt-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>}
+          {error && <div className="mb-4 p-3 rounded-xl bg-red-500/15 border border-red-400/30 text-red-200 text-sm">{error}</div>}
         </div>
 
-        <div className="sticky bottom-0 bg-background border-t border-border p-3">
-          <div className="max-w-lg mx-auto">
-            <button onClick={handleUpload} disabled={!file || uploading} className="w-full bg-primary text-primary-foreground rounded-full py-3 font-semibold disabled:opacity-50">
-              {uploading ? (stage || `Uploading ${progress}%`) : schedule ? "Schedule" : "Share"}
-            </button>
-          </div>
+        <div className="sticky bottom-0 backdrop-blur-md bg-[#060b16]/80 border-t border-white/10 p-3">
+          {uploading && <div className="h-1.5 rounded-full bg-white/10 mb-2 overflow-hidden"><div className="h-full bg-emerald-400 transition-all" style={{ width: `${progress}%` }} /></div>}
+          <button onClick={handleUpload} disabled={!file || uploading} className="w-full rounded-2xl py-3.5 font-bold text-black disabled:opacity-50 active:scale-[.99] transition" style={{ background: "linear-gradient(90deg,#34d399,#a3e635)" }}>
+            {uploading ? (stage || `Uploading ${progress}%`) : schedule ? "Schedule reel" : "Share reel"}
+          </button>
         </div>
       </div>
     </div>
