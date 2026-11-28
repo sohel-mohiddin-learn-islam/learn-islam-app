@@ -43,7 +43,7 @@ function loadRazorpay(): Promise<any> {
 const WORKER = ((import.meta.env.VITE_AI_TUTOR_ENDPOINT as string | undefined) || "").replace(/\/$/, "");
 const PENDING = "pending-ad-payment";
 
-async function authedPost(path: string, body: any) {
+export async function authedPost(path: string, body: any) {
   const t = await auth.currentUser?.getIdToken();
   if (!t) throw new Error("Please sign in first.");
   const r = await fetch(`${WORKER}${path}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` }, body: JSON.stringify(body) });

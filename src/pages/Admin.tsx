@@ -4,6 +4,7 @@ import { collection, deleteField, doc, getDoc, getDocs, limit, query, updateDoc,
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { ADMIN_EMAIL } from "@/lib/ads";
+import { approveNaatRequest, getAllNaatRequests, rejectNaatRequest, type NaatRequest } from "@/lib/naatRequests";
 import VerifiedBadge, { markVerified } from "@/components/VerifiedBadge";
 
 type U = { uid: string; name: string; photo: string | null; verified: boolean };
@@ -19,6 +20,16 @@ export default function Admin() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState("");
   const isAdmin = !!user && user.email === ADMIN_EMAIL;
+  const [reqs, setReqs] = useState<NaatRequest[]>([]);
+  const loadReqs = () => getAllNaatRequests().then(setReqs).catch(() => {});
+  useEffect(() => { if (isAdmin) loadReqs(); }, [isAdmin]);
+  const approveReq = async (r: NaatRequest) => { try { await approveNaatRequest(r); setMsg(`Approved “${r.title}”. It is now in the library.`); } catch (e: any) { setMsg("Could not approve: " + (e?.code || e?.message || "")); } loadReqs(); };
+  const rejectReq = async (r: NaatRequest) => {
+    const reason = prompt("Reason for rejecting (shown to the user):", "Could not verify that this naat is yours");
+    if (reason === null) return;
+    try { const out = await rejectNaatRequest(r, reason); setMsg(out === "done" ? "Rejected and ₹50 refunded automatically." : `Rejected. Refund ₹${r.amount} manually in Razorpay (payment ${r.paymentId}).`); } catch (e: any) { setMsg("Could not reject: " + (e?.code || e?.message || "")); }
+    loadReqs();
+  };
 
   const loadTicked = async () => {
     try {
@@ -79,12 +90,33 @@ export default function Admin() {
     <div className="max-w-lg mx-auto p-4 pb-12 text-foreground">
       <div className="flex items-center gap-3 mb-4">
         <button onClick={() => window.history.back()} className="text-2xl" aria-label="Back">←</button>
-        <h1 className="text-xl font-bold">Admin · Green ticks</h1>
+        <h1 className="text-xl font-bold">Admin</h1>
       </div>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a name, or paste a user ID / profile link" className="w-full bg-muted rounded-full px-4 py-2.5 outline-none mb-2" />
       {msg && <p className="text-sm mb-2 text-primary">{msg}</p>}
       <div className="divide-y divide-border">{results.map((u) => <Row key={u.uid} u={u} />)}</div>
       {q.trim() && !results.length && <p className="text-sm text-foreground/50 py-3">No accounts found. Names match from the first letters.</p>}
+      <h2 className="font-bold mt-8 mb-2">Naat requests ({reqs.filter((r) => r.status === "pending").length} waiting)</h2>
+      {reqs.length === 0 && <p className="text-sm text-foreground/50">No requests yet.</p>}
+      {reqs.map((r) => (
+        <div key={r.id} className="rounded-2xl border border-border p-3 mb-3">
+          <p className="font-semibold">{r.title} <span className="text-foreground/50 font-normal">· {r.artist || r.ownerName}</span></p>
+          <p className="text-xs text-foreground/60">By {r.ownerName} · ₹{r.amount} · payment {r.paymentId} · {r.status}{r.status === "rejected" ? ` (${r.refund === "done" ? "refunded" : "refund manually"})` : ""}</p>
+          <audio controls preload="none" src={r.audioUrl} className="w-full mt-2" />
+          <p className="text-xs mt-2 font-semibold">Proof ({r.proofType}):</p>
+          {r.proofType === "image" ? <a href={r.proofUrl} target="_blank" rel="noopener noreferrer"><img src={r.proofUrl} alt="proof" className="mt-1 max-h-56 rounded-lg" /></a>
+            : r.proofType === "audio" ? <audio controls preload="none" src={r.proofUrl} className="w-full mt-1" />
+            : <video controls preload="metadata" src={r.proofUrl} className="w-full mt-1 rounded-lg max-h-64" />}
+          {r.proofNote && <p className="text-sm mt-1">“{r.proofNote}”</p>}
+          {r.status === "pending" && (
+            <div className="flex gap-2 mt-3">
+              <button onClick={() => approveReq(r)} className="flex-1 rounded-full bg-green-600 text-white py-2 font-semibold">Approve</button>
+              <button onClick={() => rejectReq(r)} className="flex-1 rounded-full bg-red-600 text-white py-2 font-semibold">Reject + refund</button>
+            </div>
+          )}
+        </div>
+      ))}
+
       <h2 className="font-bold mt-6 mb-1">Accounts with a green tick ({ticked.length})</h2>
       <div className="divide-y divide-border">{ticked.map((u) => <Row key={u.uid} u={{ ...u, verified: true }} />)}</div>
     </div>

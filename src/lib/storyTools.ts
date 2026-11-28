@@ -60,7 +60,7 @@ export async function searchUsers(q: string): Promise<{ uid: string; name: strin
 }
 
 // ---- Naat library (the admin uploads tracks they have the right to share) ----
-export type Naat = { id: string; title: string; artist: string; url: string; license: string };
+export type Naat = { id: string; title: string; artist: string; url: string; license: string; ownerId?: string; ownerName?: string };
 
 export async function getNaats(): Promise<Naat[]> {
   try {

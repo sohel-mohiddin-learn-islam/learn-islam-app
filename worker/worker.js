@@ -135,6 +135,20 @@ async function payCreate(req, env) {
   return json({ id: j.id, url: j.short_url });
 }
 
+// Admin only: refund a payment in full (used when a naat is rejected)
+async function payRefund(req, env) {
+  const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+  let claims;
+  try { claims = await verifyIdToken(auth, env); } catch { return json({ error: "Please sign in." }, 401); }
+  if (claims.email !== "sohelsk9032899952@gmail.com" || claims.email_verified !== true) return json({ error: "Not allowed." }, 403);
+  const { paymentId } = await req.json();
+  if (!/^pay_[A-Za-z0-9]+$/.test(String(paymentId))) return json({ error: "Bad payment id." }, 400);
+  const r = await rz(env, `/payments/${paymentId}/refund`, { method: "POST", body: JSON.stringify({ speed: "normal" }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return json({ error: j?.error?.description || "Refund failed." }, 502);
+  return json({ ok: true, refundId: j.id });
+}
+
 async function payStatus(req, env) {
   const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
   let uid;
@@ -272,6 +286,7 @@ export default {
       if (path === "/translate") return await translate(req, env);
       if (path === "/pay/create") return await payCreate(req, env);
       if (path === "/pay/status") return await payStatus(req, env);
+      if (path === "/pay/refund") return await payRefund(req, env);
       if (path === "/verify/grant") return await verifyGrant(req, env);
       if (path === "/turn") return await turn(req, env);
       if (path === "/push") return await push(req, env);

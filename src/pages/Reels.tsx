@@ -78,9 +78,23 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
-    v.muted = muted;
+    v.muted = muted || !!reel.extra?.naat?.url;
     if (!muted && v.paused === false) v.play().catch(() => { v.muted = true; });
   }, [muted, shouldLoad, retryKey]);
+  // naat / music chosen by the creator plays along with the reel
+  const musicRef = useRef<HTMLAudioElement | null>(null);
+  const musicUrl: string = reel.extra?.naat?.url || "";
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!musicUrl || !v || !shouldLoad) return;
+    const a = new Audio(musicUrl); a.loop = true; a.muted = soundMuted; musicRef.current = a;
+    const on = () => { a.play().catch(() => {}); };
+    const off = () => a.pause();
+    v.addEventListener("play", on); v.addEventListener("pause", off);
+    if (!v.paused) on();
+    return () => { v.removeEventListener("play", on); v.removeEventListener("pause", off); a.pause(); a.src = ""; musicRef.current = null; };
+  }, [musicUrl, shouldLoad, retryKey]);
+  useEffect(() => { if (musicRef.current) musicRef.current.muted = muted; }, [muted, musicUrl, shouldLoad]);
 
   const autoRetryCountRef = useRef(0);
 
@@ -336,11 +350,11 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
               )
             )}
           </p>
-          {(reel.extra?.location || reel.extra?.aiLabel || reel.extra?.audioName || reel.extra?.link || reel.extra?.tagged?.length) && (
+          {(reel.extra?.location || reel.extra?.aiLabel || reel.extra?.audioName || reel.extra?.naat || reel.extra?.link || reel.extra?.tagged?.length) && (
             <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
               {reel.extra?.location && <span className="bg-black/40 rounded-full px-2 py-0.5">📍 {reel.extra.location}</span>}
               {reel.extra?.aiLabel && <span className="bg-black/40 rounded-full px-2 py-0.5">✨ AI info</span>}
-              {reel.extra?.audioName && <span className="bg-black/40 rounded-full px-2 py-0.5">🎵 {reel.extra.audioName}</span>}
+              {reel.extra?.naat?.title ? <span className="bg-black/40 rounded-full px-2 py-0.5">🎵 {reel.extra.naat.title}</span> : reel.extra?.audioName && <span className="bg-black/40 rounded-full px-2 py-0.5">🎵 {reel.extra.audioName}</span>}
               {reel.extra?.link && /^https?:\/\//.test(reel.extra.link) && (
                 <a href={reel.extra.link} target="_blank" rel="noopener noreferrer" className="bg-black/40 rounded-full px-2 py-0.5 text-sky-300 max-w-[60vw] truncate">🔗 {reel.extra.link.replace(/^https?:\/\//, "")}</a>
               )}
@@ -573,7 +587,7 @@ export default function Reels() {
             caption: post.caption || "",
             userName: post.userName || "Learn Islam User",
             userId: post.userId,
-            extra: { audience: post.audience, location: post.location, link: post.link, audioName: post.audioName, aiLabel: post.aiLabel, hideLikes: post.hideLikes, hideShares: post.hideShares, commentsOff: post.commentsOff, tagged: post.tagged, publishAt: post.publishAt },
+            extra: { audience: post.audience, location: post.location, link: post.link, audioName: post.audioName, aiLabel: post.aiLabel, hideLikes: post.hideLikes, hideShares: post.hideShares, commentsOff: post.commentsOff, tagged: post.tagged, naat: post.naat, publishAt: post.publishAt },
           }));
 
         setCommunityReels(firebaseReels);

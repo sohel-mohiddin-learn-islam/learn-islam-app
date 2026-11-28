@@ -299,7 +299,7 @@ export default function StoryEditor({
             {panel === "music" && (
               <>
                 <p className="font-semibold mb-1">Naat Sharif</p>
-                <p className="text-xs text-white/60 mb-3">Tracks added to the app library, or use your own audio.</p>
+                <p className="text-xs text-white/60 mb-3">Naats from the app library (including approved naats from our community), or use your own audio. Want yours here? Settings → Submit your naat.</p>
                 {naats === null && <p className="text-white/60">Loading…</p>}
                 {naats && naats.length === 0 && <p className="text-white/60 text-sm mb-3">The library is empty for now.</p>}
                 {naats?.map((n) => (

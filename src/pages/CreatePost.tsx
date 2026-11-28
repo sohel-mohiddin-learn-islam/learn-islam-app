@@ -1,10 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { Image as ImageIcon, Camera, Video, ChevronRight } from "lucide-react";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { createPost, uploadThumbnail, uploadVideo } from "@/lib/posts";
-import { searchUsers } from "@/lib/storyTools";
+import { getNaats, searchUsers, type Naat } from "@/lib/storyTools";
 import { addStory } from "@/lib/stories";
 
 // defined outside the page so typing in it does not lose focus
@@ -29,7 +29,7 @@ export default function CreatePost() {
   const [error, setError] = useState("");
 
   // Instagram-style options
-  const [open, setOpen] = useState<"" | "tag" | "location" | "link" | "audio" | "cover">("");
+  const [open, setOpen] = useState<"" | "tag" | "location" | "link" | "audio" | "cover" | "music">("");
   const [location, setLocation_] = useState("");
   const [link, setLink] = useState("");
   const [audioName, setAudioName] = useState("");
@@ -42,6 +42,16 @@ export default function CreatePost() {
   const [schedule, setSchedule] = useState(false);
   const [when, setWhen] = useState("");
   const [tagged, setTagged] = useState<{ uid: string; name: string }[]>([]);
+  const [music, setMusic] = useState<{ title: string; url: string } | null>(null);
+  const [naats, setNaats] = useState<Naat[] | null>(null);
+  const [playing, setPlaying] = useState("");
+  const prevAudio = useRef<HTMLAudioElement | null>(null);
+  const playNaat = (n: Naat) => {
+    prevAudio.current?.pause();
+    if (playing === n.id) { setPlaying(""); return; }
+    const a = new Audio(n.url); prevAudio.current = a; a.play().catch(() => {}); a.onended = () => setPlaying(""); setPlaying(n.id);
+  };
+  useEffect(() => { if (open === "music" && naats === null) getNaats().then(setNaats); if (open !== "music") { prevAudio.current?.pause(); setPlaying(""); } }, [open]);
   const [tagQ, setTagQ] = useState("");
   const [tagRes, setTagRes] = useState<{ uid: string; name: string; photo: string | null }[]>([]);
   const toggle = (k: typeof open) => setOpen((o) => (o === k ? "" : k));
@@ -183,7 +193,7 @@ export default function CreatePost() {
         videoUrl,
         thumbnailUrl,
         extra: {
-          audience, location: location.trim(), link: link.trim(), audioName: audioName.trim(), aiLabel, hideLikes, hideShares, commentsOff, tagged,
+          audience, location: location.trim(), link: link.trim(), audioName: audioName.trim(), aiLabel, hideLikes, hideShares, commentsOff, tagged, naat: music,
           publishAt: schedule && when ? new Date(when).getTime() : null,
         },
       });
@@ -298,6 +308,24 @@ export default function CreatePost() {
             <div>
               <RowBtn k="link" icon="🔗" label="Add link" value={link.replace(/^https?:\/\//, "")} />
               {open === "link" && <div className="px-4"><Field value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" inputMode="url" maxLength={300} /></div>}
+            </div>
+            <div>
+              <RowBtn k="music" icon="🎶" label="Add naat / music" value={music?.title || ""} />
+              {open === "music" && (
+                <div className="px-4 pb-3">
+                  {music && <button type="button" onClick={() => setMusic(null)} className="mb-2 text-sm text-red-300">Remove music</button>}
+                  {naats === null && <p className="text-sm text-white/50">Loading…</p>}
+                  {naats && naats.length === 0 && <p className="text-sm text-white/50">The library is empty for now.</p>}
+                  {naats?.map((n) => (
+                    <div key={n.id} className="flex items-center gap-3 py-2 border-b border-white/10">
+                      <button type="button" onClick={() => playNaat(n)} className="w-9 h-9 rounded-full bg-white/10">{playing === n.id ? "⏸" : "▶"}</button>
+                      <div className="flex-1 min-w-0"><p className="truncate font-semibold text-sm">{n.title}</p><p className="text-xs text-white/50 truncate">{n.artist}</p></div>
+                      <button type="button" onClick={() => { setMusic({ title: `${n.title} · ${n.artist}`, url: n.url }); setOpen(""); }} className={`rounded-full px-3 py-1 text-xs font-semibold ${music?.url === n.url ? "bg-emerald-400 text-black" : "bg-white text-black"}`}>{music?.url === n.url ? "Selected" : "Use"}</button>
+                    </div>
+                  ))}
+                  <p className="text-[11px] text-white/45 mt-2">Want your own naat here? Settings → Submit your naat.</p>
+                </div>
+              )}
             </div>
             <div>
               <RowBtn k="audio" icon="🎵" label="Rename audio" value={audioName || "Original audio"} />

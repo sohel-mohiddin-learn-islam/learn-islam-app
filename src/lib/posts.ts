@@ -182,6 +182,7 @@ export type PostExtra = {
   hideShares?: boolean;
   commentsOff?: boolean;
   tagged?: { uid: string; name: string }[];
+  naat?: { title: string; url: string } | null;
   publishAt?: number | null;
 };
 
