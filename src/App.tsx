@@ -53,6 +53,7 @@ const CreatePost = lazy(() => import("@/pages/CreatePost"));
 const AITutor = lazy(() => import("@/pages/AITutor"));
 const Games = lazy(() => import("@/pages/Games"));
 const Admin = lazy(() => import("@/pages/Admin"));
+const Deeds = lazy(() => import("@/pages/Deeds"));
 const SubmitNaat = lazy(() => import("@/pages/SubmitNaat"));
 const NaatTerms = lazy(() => import("@/pages/NaatTerms"));
 const queryClient = new QueryClient();
@@ -117,6 +118,7 @@ function Router() {
           <Route path="/contact" component={Contact}/>
           <Route path="/terms" component={Terms}/>
           <Route path="/tasbih" component={Tasbih}/>
+          <Route path="/deeds" component={Deeds}/>
           <Route path="/qibla" component={Qibla}/>
           <Route path="/login" component={Login}/>
           <Route path="/account" component={Account}/>
