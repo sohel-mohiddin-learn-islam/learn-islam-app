@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { BookOpen, BookText, Heart, Scroll, Hand, Star, Users, Calendar, Compass, Hash, MessageCircle, Flame, Info, ListChecks, Brain, Trophy } from "lucide-react";
 import { Link } from "wouter";
+import { registerPlugin } from "@capacitor/core";
+import NextPrayerCard, { ADHAN_CHOICES, getAdhan, type Upcoming } from "@/components/NextPrayerCard";
 import { CalculationMethod, Coordinates, PrayerTimes } from "adhan";
 import StoriesBar from "@/components/StoriesBar";
 import NotificationBell from "@/components/NotificationBell";
@@ -85,15 +87,16 @@ function calcPrayerTimes(lat: number, lng: number, date: Date, offsets: number[]
   };
 }
 
-async function scheduleNativeNotifications(days: Date[][], prayerNames: string[]) {
+async function scheduleNativeNotifications(days: Date[][], prayerNames: string[], adhanId = "azan") {
+  const choice = ADHAN_CHOICES.find((c) => c.id === adhanId) || ADHAN_CHOICES[0];
   // ids: day * 10 + prayer number (1..5); cancel the whole window first so changed offsets/locations replace old alerts
   await LocalNotifications.cancel({ notifications: Array.from({ length: 70 }, (_, k) => ({ id: Math.floor(k / 5) * 10 + (k % 5) + 1 })) });
 
   await LocalNotifications.createChannel({
-    id: 'prayer-azan-v3',
-    name: 'Prayer Notifications',
-    sound: 'azan',
-    importance: 5,
+    id: choice.ch,
+    name: 'Prayer Notifications · ' + choice.label,
+    ...(choice.sound ? { sound: choice.sound } : {}),
+    importance: adhanId === 'silent' ? 2 : 5,
     visibility: 1,
   });
 
@@ -107,7 +110,7 @@ async function scheduleNativeNotifications(days: Date[][], prayerNames: string[]
         body: `${prayerNames[i]} prayer in 5 minutes!`,
         schedule: { at: reminderTime, allowWhileIdle: true },
         smallIcon: 'ic_stat_icon',
-        channelId: 'prayer-azan-v3',
+        channelId: choice.ch,
       };
     })
   ).filter((n): n is NonNullable<typeof n> => n !== null);
@@ -118,6 +121,9 @@ async function scheduleNativeNotifications(days: Date[][], prayerNames: string[]
 }
 
 export default function HomePage() {
+  const [adhan, setAdhanState] = useState(getAdhan());
+  const [upcoming, setUpcoming] = useState<Upcoming[]>([]);
+  const setAdhan = (id: string) => { setAdhanState(id); try { localStorage.setItem("li_adhan", id); } catch { /* ignore */ } };
   const [currentPrayer, setCurrentPrayer] = useState(0);
   const [prayerTimes, setPrayerTimes] = useState(['5:00 AM', '12:30 PM', '3:45 PM', '6:30 PM', '8:00 PM']);
   const [rawPrayerTimes, setRawPrayerTimes] = useState<Date[]>([]);
@@ -223,11 +229,21 @@ export default function HomePage() {
         date.setDate(date.getDate() + d);
         return d === 0 ? rawPrayerTimes : calcPrayerTimes(coords.lat, coords.lng, date, offsets).raw;
       });
-      scheduleNativeNotifications(days, prayers).catch(err => {
+      scheduleNativeNotifications(days, prayers, adhan).catch(err => {
         console.error('Notification scheduling failed:', err);
       });
     }
-  }, [notifPermission, rawPrayerTimes]);
+  }, [notifPermission, rawPrayerTimes, adhan]);
+
+  useEffect(() => {
+    if (!coords || rawPrayerTimes.length === 0) return;
+    const names = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+    const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+    const nextDay = calcPrayerTimes(coords.lat, coords.lng, tomorrow, offsets).raw;
+    const list = [...rawPrayerTimes, ...nextDay].map((d, i) => ({ name: names[i % 5], at: d.getTime() }));
+    setUpcoming(list);
+    registerPlugin<{ save(o: { times: Upcoming[] }): Promise<void> }>('PrayerWidget').save({ times: list }).catch(() => {});
+  }, [rawPrayerTimes, coords, offsets]);
 
   useEffect(() => {
     if (notifPermission !== "granted") return;
@@ -299,6 +315,7 @@ export default function HomePage() {
           <p className="mt-2 text-xs text-red-300 text-center">Notifications blocked — enable them in your device's app settings.</p>
         )}
       </div>
+      <NextPrayerCard list={upcoming} adhan={adhan} onAdhan={setAdhan} />
 
       <div className="px-4 py-5">
         {isFriday && (
