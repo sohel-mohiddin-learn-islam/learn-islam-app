@@ -55,6 +55,11 @@ const Games = lazy(() => import("@/pages/Games"));
 const Admin = lazy(() => import("@/pages/Admin"));
 const ChallengePage = lazy(() => import("@/pages/Challenge"));
 const Earnings = lazy(() => import("@/pages/Earnings"));
+const Zakat = lazy(() => import("@/pages/Zakat"));
+const Qaza = lazy(() => import("@/pages/Qaza"));
+const Khatam = lazy(() => import("@/pages/Khatam"));
+const Ramadan = lazy(() => import("@/pages/Ramadan"));
+const IslamicDates = lazy(() => import("@/pages/IslamicDates"));
 const Memorize = lazy(() => import("@/pages/Memorize"));
 const Deeds = lazy(() => import("@/pages/Deeds"));
 const SubmitNaat = lazy(() => import("@/pages/SubmitNaat"));
@@ -123,6 +128,11 @@ function Router() {
           <Route path="/tasbih" component={Tasbih}/>
           <Route path="/deeds" component={Deeds}/>
           <Route path="/memorize" component={Memorize}/>
+          <Route path="/zakat" component={Zakat}/>
+          <Route path="/qaza" component={Qaza}/>
+          <Route path="/khatam" component={Khatam}/>
+          <Route path="/ramadan" component={Ramadan}/>
+          <Route path="/islamic-dates" component={IslamicDates}/>
           <Route path="/challenge" component={ChallengePage}/>
           <Route path="/earnings" component={Earnings}/>
           <Route path="/qibla" component={Qibla}/>
