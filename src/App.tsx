@@ -54,6 +54,7 @@ const AITutor = lazy(() => import("@/pages/AITutor"));
 const Games = lazy(() => import("@/pages/Games"));
 const Admin = lazy(() => import("@/pages/Admin"));
 const ChallengePage = lazy(() => import("@/pages/Challenge"));
+const Earnings = lazy(() => import("@/pages/Earnings"));
 const Memorize = lazy(() => import("@/pages/Memorize"));
 const Deeds = lazy(() => import("@/pages/Deeds"));
 const SubmitNaat = lazy(() => import("@/pages/SubmitNaat"));
@@ -123,6 +124,7 @@ function Router() {
           <Route path="/deeds" component={Deeds}/>
           <Route path="/memorize" component={Memorize}/>
           <Route path="/challenge" component={ChallengePage}/>
+          <Route path="/earnings" component={Earnings}/>
           <Route path="/qibla" component={Qibla}/>
           <Route path="/login" component={Login}/>
           <Route path="/account" component={Account}/>

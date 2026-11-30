@@ -1,6 +1,7 @@
 import ProfilePic from "@/components/ProfilePic";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import ReportSheet from "@/components/ReportSheet";
+import TipSheet from "@/components/TipSheet";
 import { ISLAMIC_AVATARS } from "@/data/avatars";
 import { shareContent } from "@/lib/share";
 import UnreadDot from "@/components/UnreadDot";
@@ -123,6 +124,7 @@ export default function ProfileView({ uid }: { uid: string }) {
   const [isPrivate, setIsPrivate] = useState(false);
   const [menu, setMenu] = useState(false);
   const [rep, setRep] = useState(false);
+  const [tipOpen, setTipOpen] = useState(false);
   const [stories, setStories] = useState<Story[]>([]);
   const [viewStories, setViewStories] = useState(false);
   const [ePhotoUrl, setEPhotoUrl] = useState<string | null>(null);
@@ -389,9 +391,11 @@ export default function ProfileView({ uid }: { uid: string }) {
             ) : (
               <>
                 {rep && <ReportSheet target={{ kind: "user", targetId: uid, ownerId: uid, ownerName: profile.displayName }} onClose={() => setRep(false)} />}
+                {tipOpen && <TipSheet to={{ id: uid, name: profile.displayName || "Creator" }} onClose={() => setTipOpen(false)} />}
                 <button onClick={() => setMenu((m) => !m)} aria-label="More" className="text-2xl px-2">⋯</button>
                 {menu && (
                   <div className="absolute right-0 top-9 z-20 bg-card border border-border rounded-lg shadow-lg overflow-hidden">
+                    <button onClick={() => { setMenu(false); setTipOpen(true); }} className="block w-full text-left px-4 py-2 text-emerald-500 hover:bg-muted">💚 Send a tip</button>
                     <button onClick={doMute} className="block w-full text-left px-4 py-2 hover:bg-muted">Mute</button>
                     <button onClick={() => { setMenu(false); setRep(true); }} className="block w-full text-left px-4 py-2 hover:bg-muted">Report</button>
                     <button onClick={doBlock} className="block w-full text-left px-4 py-2 text-red-400 hover:bg-muted">Block</button>

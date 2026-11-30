@@ -8,6 +8,7 @@ import { approveNaatRequest, getAllNaatRequests, rejectNaatRequest, type NaatReq
 import { dismissNaatReport, getNaatReports, takeDownNaat, type NaatReport } from "@/lib/naatReports";
 import { dismissReport, getReports, removeReportedPost, type Report } from "@/lib/reports";
 import { announceWinners, getRecentChallenges, saveChallenge, weekIdOf, type Challenge } from "@/lib/challenge";
+import { getAllPayouts, setPayoutStatus, type Payout } from "@/lib/tips";
 import VerifiedBadge, { markVerified } from "@/components/VerifiedBadge";
 
 type U = { uid: string; name: string; photo: string | null; verified: boolean };
@@ -46,6 +47,10 @@ export default function Admin() {
     } catch (e: any) { setMsg("Could not publish: " + (e?.code || "")); }
   };
   const winnersFor = async (id: string) => { try { const w = await announceWinners(id); setMsg(`Winners announced: ${(w || []).map((x) => x.name).join(", ") || "nobody answered"}`); loadChal(); } catch (e: any) { setMsg("Could not announce: " + (e?.code || "")); } };
+  const [pays, setPays] = useState<Payout[]>([]);
+  const loadPays = () => getAllPayouts().then(setPays).catch(() => {});
+  useEffect(() => { if (isAdmin) loadPays(); }, [isAdmin]);
+  const payDone = async (p: Payout, st: "paid" | "rejected") => { try { await setPayoutStatus(p.id, st, st === "rejected" ? prompt("Reason (optional)") || "" : ""); loadPays(); } catch (e: any) { setMsg("Could not update: " + (e?.code || "")); } };
   const loadReqs = () => getAllNaatRequests().then(setReqs).catch(() => {});
   useEffect(() => { if (isAdmin) loadReqs(); }, [isAdmin]);
   const approveReq = async (r: NaatRequest) => { try { await approveNaatRequest(r); setMsg(`Approved “${r.title}”. It is now in the library.`); } catch (e: any) { setMsg("Could not approve: " + (e?.code || e?.message || "")); } loadReqs(); };
@@ -121,6 +126,15 @@ export default function Admin() {
       {msg && <p className="text-sm mb-2 text-primary">{msg}</p>}
       <div className="divide-y divide-border">{results.map((u) => <Row key={u.uid} u={u} />)}</div>
       {q.trim() && !results.length && <p className="text-sm text-foreground/50 py-3">No accounts found. Names match from the first letters.</p>}
+      <h2 className="font-bold mt-8 mb-2">Creator payouts ({pays.filter((p) => p.status === "pending").length} pending)</h2>
+      <p className="text-xs text-muted-foreground mb-2">Send the amount to the UPI id yourself, then tap Mark paid. Check the creator's tips in the Razorpay dashboard if in doubt.</p>
+      {pays.map((p) => (
+        <div key={p.id} className="flex items-center gap-2 py-2 border-b border-border text-sm">
+          <span className="flex-1 min-w-0"><b>{p.name}</b> · ₹{p.amount} · {p.upi} · {p.status}</span>
+          {p.status === "pending" && <><button onClick={() => payDone(p, "paid")} className="rounded-full bg-green-600 text-white px-3 py-1.5 font-semibold shrink-0">Mark paid</button><button onClick={() => payDone(p, "rejected")} className="rounded-full bg-muted px-3 py-1.5 shrink-0">Reject</button></>}
+        </div>
+      ))}
+
       <h2 className="font-bold mt-8 mb-2">Weekly challenge ({weekIdOf()})</h2>
       <div className="rounded-2xl border border-border p-3 mb-3 space-y-2">
         <div className="flex gap-2">{(["quiz", "goal"] as const).map((k) => <button key={k} onClick={() => setCf({ ...cf, kind: k })} className={`flex-1 rounded-full py-2 font-semibold ${cf.kind === k ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{k === "quiz" ? "Question" : "Goal"}</button>)}</div>

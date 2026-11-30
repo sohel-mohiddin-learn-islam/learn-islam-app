@@ -39,6 +39,19 @@ service cloud.firestore {
       allow read, delete: if isAdmin();
     }
 
+    // Tips for creators: the sender writes the tip record after paying; the creator, sender and admin read it
+    match /tips/{tid} {
+      allow create: if signedIn() && request.resource.data.fromId == request.auth.uid
+                    && request.resource.data.creatorShare <= request.resource.data.amount;
+      allow read: if signedIn() && (resource.data.toId == request.auth.uid || resource.data.fromId == request.auth.uid || isAdmin());
+    }
+    // Payout requests: the creator asks, only the admin marks them paid or rejected
+    match /payouts/{pid} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.status == "pending";
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow update: if isAdmin();
+    }
+
     // Weekly challenge: the admin posts it, everyone signed in answers once and sees the leaderboard
     match /challenges/{weekId} {
       allow read: if signedIn();
