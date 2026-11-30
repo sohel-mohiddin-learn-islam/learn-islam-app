@@ -7,6 +7,7 @@ import { ADMIN_EMAIL } from "@/lib/ads";
 import { approveNaatRequest, getAllNaatRequests, rejectNaatRequest, type NaatRequest } from "@/lib/naatRequests";
 import { dismissNaatReport, getNaatReports, takeDownNaat, type NaatReport } from "@/lib/naatReports";
 import { dismissReport, getReports, removeReportedPost, type Report } from "@/lib/reports";
+import { announceWinners, getRecentChallenges, saveChallenge, weekIdOf, type Challenge } from "@/lib/challenge";
 import VerifiedBadge, { markVerified } from "@/components/VerifiedBadge";
 
 type U = { uid: string; name: string; photo: string | null; verified: boolean };
@@ -31,6 +32,20 @@ export default function Admin() {
   const loadRpts = () => getReports().then(setRpts).catch(() => {});
   useEffect(() => { if (isAdmin) loadRpts(); }, [isAdmin]);
   const removePost = async (r: Report) => { if (!confirm("Delete this reel for everyone?")) return; try { await removeReportedPost(r.targetId); await dismissReport(r.id); setMsg("Reel deleted."); } catch (e: any) { setMsg("Could not delete: " + (e?.code || "")); } loadRpts(); };
+  const [chal, setChal] = useState<Challenge[]>([]);
+  const [cf, setCf] = useState({ kind: "quiz" as "quiz" | "goal", title: "", question: "", o: ["", "", "", ""], correct: 0, explanation: "" });
+  const loadChal = () => getRecentChallenges(5).then(setChal).catch(() => {});
+  useEffect(() => { if (isAdmin) loadChal(); }, [isAdmin]);
+  const publishChal = async () => {
+    if (!cf.title.trim() || !cf.question.trim()) return setMsg("Add a title and a question / goal.");
+    const options = cf.o.map((x) => x.trim()).filter(Boolean);
+    if (cf.kind === "quiz" && options.length < 2) return setMsg("A quiz needs at least 2 options.");
+    try {
+      await saveChallenge({ id: weekIdOf(), kind: cf.kind, title: cf.title.trim(), question: cf.question.trim(), options: cf.kind === "quiz" ? options : [], correct: cf.kind === "quiz" ? Math.min(cf.correct, options.length - 1) : 0, explanation: cf.explanation.trim(), createdAt: Date.now() });
+      setMsg("This week's challenge is live."); loadChal();
+    } catch (e: any) { setMsg("Could not publish: " + (e?.code || "")); }
+  };
+  const winnersFor = async (id: string) => { try { const w = await announceWinners(id); setMsg(`Winners announced: ${(w || []).map((x) => x.name).join(", ") || "nobody answered"}`); loadChal(); } catch (e: any) { setMsg("Could not announce: " + (e?.code || "")); } };
   const loadReqs = () => getAllNaatRequests().then(setReqs).catch(() => {});
   useEffect(() => { if (isAdmin) loadReqs(); }, [isAdmin]);
   const approveReq = async (r: NaatRequest) => { try { await approveNaatRequest(r); setMsg(`Approved “${r.title}”. It is now in the library.`); } catch (e: any) { setMsg("Could not approve: " + (e?.code || e?.message || "")); } loadReqs(); };
@@ -106,6 +121,27 @@ export default function Admin() {
       {msg && <p className="text-sm mb-2 text-primary">{msg}</p>}
       <div className="divide-y divide-border">{results.map((u) => <Row key={u.uid} u={u} />)}</div>
       {q.trim() && !results.length && <p className="text-sm text-foreground/50 py-3">No accounts found. Names match from the first letters.</p>}
+      <h2 className="font-bold mt-8 mb-2">Weekly challenge ({weekIdOf()})</h2>
+      <div className="rounded-2xl border border-border p-3 mb-3 space-y-2">
+        <div className="flex gap-2">{(["quiz", "goal"] as const).map((k) => <button key={k} onClick={() => setCf({ ...cf, kind: k })} className={`flex-1 rounded-full py-2 font-semibold ${cf.kind === k ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{k === "quiz" ? "Question" : "Goal"}</button>)}</div>
+        <input value={cf.title} onChange={(e) => setCf({ ...cf, title: e.target.value })} placeholder="Title (e.g. Friday with Surah Al-Kahf)" className="w-full bg-muted rounded-xl px-3 py-2 outline-none" />
+        <textarea value={cf.question} onChange={(e) => setCf({ ...cf, question: e.target.value })} rows={2} placeholder={cf.kind === "quiz" ? "Question" : "Goal (e.g. Read Surah Al-Kahf on Friday)"} className="w-full bg-muted rounded-xl px-3 py-2 outline-none" />
+        {cf.kind === "quiz" && cf.o.map((x, k) => (
+          <div key={k} className="flex items-center gap-2">
+            <button onClick={() => setCf({ ...cf, correct: k })} className={`w-7 h-7 rounded-full shrink-0 ${cf.correct === k ? "bg-green-600 text-white" : "bg-muted"}`} aria-label="Correct answer">{cf.correct === k ? "✓" : ""}</button>
+            <input value={x} onChange={(e) => setCf({ ...cf, o: cf.o.map((y, j) => (j === k ? e.target.value : y)) })} placeholder={`Option ${k + 1}`} className="flex-1 bg-muted rounded-xl px-3 py-2 outline-none" />
+          </div>
+        ))}
+        {cf.kind === "quiz" && <input value={cf.explanation} onChange={(e) => setCf({ ...cf, explanation: e.target.value })} placeholder="Short explanation (optional)" className="w-full bg-muted rounded-xl px-3 py-2 outline-none" />}
+        <button onClick={publishChal} className="w-full rounded-full bg-primary text-primary-foreground py-2.5 font-semibold">Publish for this week</button>
+      </div>
+      {chal.map((c) => (
+        <div key={c.id} className="flex items-center gap-2 py-2 border-b border-border text-sm">
+          <span className="flex-1 min-w-0"><b>{c.id}</b> · {c.title}{c.winners?.length ? ` · winners: ${c.winners.map((w) => w.name).join(", ")}` : ""}</span>
+          {!c.winners?.length && <button onClick={() => winnersFor(c.id)} className="rounded-full bg-amber-500 text-black px-3 py-1.5 font-semibold shrink-0">Announce winners</button>}
+        </div>
+      ))}
+
       <h2 className="font-bold mt-8 mb-2">Content reports ({rpts.length})</h2>
       {rpts.length === 0 && <p className="text-sm text-foreground/50">No reports.</p>}
       {rpts.map((r) => (

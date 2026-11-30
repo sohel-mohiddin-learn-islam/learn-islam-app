@@ -39,6 +39,18 @@ service cloud.firestore {
       allow read, delete: if isAdmin();
     }
 
+    // Weekly challenge: the admin posts it, everyone signed in answers once and sees the leaderboard
+    match /challenges/{weekId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+      match /entries/{entryUid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.auth.uid == entryUid && request.resource.data.uid == request.auth.uid
+                      && request.resource.data.points <= 100;
+        allow delete: if isAdmin();
+      }
+    }
+
     // Content reports (reels, comments, profiles, chats): anyone signed in can report, only the admin reads
     match /reports/{rid} {
       allow create: if signedIn() && request.resource.data.reporterId == request.auth.uid;
