@@ -5,6 +5,8 @@ import { BookOpen, Search } from 'lucide-react';
 import { useSpeech } from '@/hooks/useSpeech';
 import { AudioButton } from '@/components/AudioButton';
 import { IslamicDivider } from '@/components/IslamicDivider';
+import OfflineBar from '@/components/OfflineBar';
+import { cachedJson } from '@/lib/offline';
 
 const GOLD = '#D4AF37';
 
@@ -45,8 +47,7 @@ export default function Surahs() {
 
   // Load the list of all 114 surahs once.
   useEffect(() => {
-    fetch('https://api.alquran.cloud/v1/surah')
-      .then(r => r.json())
+    cachedJson('https://api.alquran.cloud/v1/surah')
       .then(data => {
         if (data?.data) {
           setSurahList(data.data);
@@ -65,9 +66,9 @@ export default function Surahs() {
     setSpeaking(false);
 
     Promise.all([
-      fetch(`https://api.alquran.cloud/v1/surah/${number}/${ARABIC_EDITION}`).then(r => r.json()),
-      fetch(`https://api.alquran.cloud/v1/surah/${number}/${TRANSLITERATION_EDITION}`).then(r => r.json()),
-      fetch(`https://api.alquran.cloud/v1/surah/${number}/${TRANSLATION_EDITION}`).then(r => r.json()),
+      cachedJson(`https://api.alquran.cloud/v1/surah/${number}/${ARABIC_EDITION}`),
+      cachedJson(`https://api.alquran.cloud/v1/surah/${number}/${TRANSLITERATION_EDITION}`),
+      cachedJson(`https://api.alquran.cloud/v1/surah/${number}/${TRANSLATION_EDITION}`),
     ])
       .then(([arabicRes, translitRes, translationRes]) => {
         const arabicAyahs = arabicRes?.data?.ayahs;
@@ -123,6 +124,7 @@ export default function Surahs() {
   return (
     <div className="max-w-5xl mx-auto p-6 md:p-12 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <PageHero tone="emerald" title="The Holy Qur'an" arabic="القرآن الكريم" subtitle="All 114 surahs, with Arabic text, transliteration, and translation." />
+      <OfflineBar />
 
       <IslamicDivider />
 

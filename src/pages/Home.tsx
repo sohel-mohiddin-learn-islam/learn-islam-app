@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { BookOpen, BookText, Heart, Scroll, Hand, Star, Users, Calendar, Compass, Hash, MessageCircle, Flame, Info, ListChecks } from "lucide-react";
+import { BookOpen, BookText, Heart, Scroll, Hand, Star, Users, Calendar, Compass, Hash, MessageCircle, Flame, Info, ListChecks, Brain } from "lucide-react";
 import { Link } from "wouter";
 import { CalculationMethod, Coordinates, PrayerTimes } from "adhan";
 import StoriesBar from "@/components/StoriesBar";
@@ -16,6 +16,7 @@ const features = [
   { href: "/duas", icon: Hand, label: "Duas", color: "bg-emerald-700" },
   { href: "/qibla", icon: Compass, label: "Qibla", color: "bg-emerald-800" },
   { href: "/tasbih", icon: Hash, label: "Tasbih", color: "bg-emerald-700" },
+  { href: "/memorize", icon: Brain, label: "Memorise Qur'an", color: "bg-emerald-800" },
   { href: "/deeds", icon: ListChecks, label: "Daily Deeds", color: "bg-emerald-700" },
   { href: "/calendar", icon: Calendar, label: "Calendar", color: "bg-emerald-800" },
   { href: "/asmaul-husna", icon: Star, label: "99 Names", color: "bg-emerald-700" },
