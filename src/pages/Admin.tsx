@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { ADMIN_EMAIL } from "@/lib/ads";
 import { approveNaatRequest, getAllNaatRequests, rejectNaatRequest, type NaatRequest } from "@/lib/naatRequests";
 import { dismissNaatReport, getNaatReports, takeDownNaat, type NaatReport } from "@/lib/naatReports";
+import { dismissReport, getReports, removeReportedPost, type Report } from "@/lib/reports";
 import VerifiedBadge, { markVerified } from "@/components/VerifiedBadge";
 
 type U = { uid: string; name: string; photo: string | null; verified: boolean };
@@ -26,6 +27,10 @@ export default function Admin() {
   const loadReports = () => getNaatReports().then(setReports).catch(() => {});
   useEffect(() => { if (isAdmin) loadReports(); }, [isAdmin]);
   const takeDown = async (r: NaatReport) => { if (!confirm(`Remove “${r.title}” from the app?`)) return; try { await takeDownNaat(r.url); setMsg("Naat removed from the library."); } catch (e: any) { setMsg("Could not remove: " + (e?.code || e?.message || "")); } loadReports(); };
+  const [rpts, setRpts] = useState<Report[]>([]);
+  const loadRpts = () => getReports().then(setRpts).catch(() => {});
+  useEffect(() => { if (isAdmin) loadRpts(); }, [isAdmin]);
+  const removePost = async (r: Report) => { if (!confirm("Delete this reel for everyone?")) return; try { await removeReportedPost(r.targetId); await dismissReport(r.id); setMsg("Reel deleted."); } catch (e: any) { setMsg("Could not delete: " + (e?.code || "")); } loadRpts(); };
   const loadReqs = () => getAllNaatRequests().then(setReqs).catch(() => {});
   useEffect(() => { if (isAdmin) loadReqs(); }, [isAdmin]);
   const approveReq = async (r: NaatRequest) => { try { await approveNaatRequest(r); setMsg(`Approved “${r.title}”. It is now in the library.`); } catch (e: any) { setMsg("Could not approve: " + (e?.code || e?.message || "")); } loadReqs(); };
@@ -101,6 +106,23 @@ export default function Admin() {
       {msg && <p className="text-sm mb-2 text-primary">{msg}</p>}
       <div className="divide-y divide-border">{results.map((u) => <Row key={u.uid} u={u} />)}</div>
       {q.trim() && !results.length && <p className="text-sm text-foreground/50 py-3">No accounts found. Names match from the first letters.</p>}
+      <h2 className="font-bold mt-8 mb-2">Content reports ({rpts.length})</h2>
+      {rpts.length === 0 && <p className="text-sm text-foreground/50">No reports.</p>}
+      {rpts.map((r) => (
+        <div key={r.id} className="rounded-2xl border border-red-500/40 p-3 mb-3">
+          <p className="font-semibold capitalize">{r.kind} · {r.reason}</p>
+          <p className="text-xs text-foreground/60">About: {r.ownerName || r.ownerId} · {new Date(r.createdAt).toLocaleString()}</p>
+          {r.preview && <p className="text-sm mt-1">“{r.preview}”</p>}
+          {r.detail && <p className="text-sm mt-1 text-foreground/70">Reporter says: {r.detail}</p>}
+          <div className="flex flex-wrap gap-2 mt-3">
+            {(r.kind === "user" || r.kind === "chat") && <button onClick={() => setLocation(`/user/${r.ownerId}`)} className="rounded-full bg-muted px-4 py-2 font-semibold">Open profile</button>}
+            {r.kind === "reel" && <button onClick={() => { try { sessionStorage.setItem("reel-start", r.targetId); } catch { /* ignore */ } setLocation("/reels"); }} className="rounded-full bg-muted px-4 py-2 font-semibold">Open reel</button>}
+            {r.kind === "reel" && <button onClick={() => removePost(r)} className="rounded-full bg-red-600 text-white px-4 py-2 font-semibold">Delete reel</button>}
+            <button onClick={() => dismissReport(r.id).then(loadRpts)} className="rounded-full bg-muted px-4 py-2 font-semibold">Dismiss</button>
+          </div>
+        </div>
+      ))}
+
       <h2 className="font-bold mt-8 mb-2">Reported naats ({reports.length})</h2>
       {reports.length === 0 && <p className="text-sm text-foreground/50">No reports.</p>}
       {reports.map((r) => (

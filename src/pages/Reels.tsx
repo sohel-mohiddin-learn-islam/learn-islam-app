@@ -13,6 +13,7 @@ import { follow as followUser, getFollowingIds } from "@/lib/social";
 import { db } from "@/lib/firebase";
 import { deleteDoc, doc, getDoc, setDoc } from "firebase/firestore";
 import { Plus } from "lucide-react";
+import ReportSheet, { type ReportTarget } from "@/components/ReportSheet";
 import { reportNaat } from "@/lib/naatReports";
 import { getActiveAds, type Ad } from "@/lib/ads";
 import { deviceInfo } from "@/lib/analytics";
@@ -51,6 +52,7 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
   const [showComments, setShowComments] = useState(false);
   const [counts, setCounts] = useState<ReelCounts>({ likes: 0, comments: 0, shares: 0, saves: 0 });
   const [menu, setMenu] = useState(false);
+  const [rep, setRep] = useState<ReportTarget | null>(null);
   const [showShare, setShowShare] = useState(false);
   const [showCols, setShowCols] = useState(false);
   const [saveToast, setSaveToast] = useState(false);
@@ -427,12 +429,18 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
 
         {isCommunity && (
           <div className="relative">
+            {rep && <ReportSheet target={rep} onClose={() => setRep(null)} />}
             <button onClick={() => setMenu((m) => !m)} className="text-2xl drop-shadow-lg" aria-label="More">⋯</button>
             {menu && (
               <div className="absolute right-0 bottom-9 z-20 bg-black/85 rounded-lg overflow-hidden text-sm whitespace-nowrap">
                 {isOwn && onDelete && (
                   <button onClick={() => { setMenu(false); onDelete(reel); }} className="block w-full text-left px-4 py-2.5 text-red-400">
                     🗑 Delete
+                  </button>
+                )}
+                {!isOwn && (
+                  <button onClick={() => { setMenu(false); setRep({ kind: "reel", targetId: reel.id, ownerId: reel.userId || "", ownerName: reel.userName, preview: reel.caption || "" }); }} className="block w-full text-left px-4 py-2.5 text-red-300">
+                    ⚑ Report
                   </button>
                 )}
                 {!isOwn && (

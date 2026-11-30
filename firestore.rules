@@ -39,11 +39,18 @@ service cloud.firestore {
       allow read, delete: if isAdmin();
     }
 
+    // Content reports (reels, comments, profiles, chats): anyone signed in can report, only the admin reads
+    match /reports/{rid} {
+      allow create: if signedIn() && request.resource.data.reporterId == request.auth.uid;
+      allow read, delete: if isAdmin();
+    }
+
     // Reels
     match /posts/{postId} {
       allow read: if true;
       allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
       allow update, delete: if signedIn() && resource.data.userId == request.auth.uid;
+      allow delete: if isAdmin();
 
       // Reel views: each viewer writes their own marker, only the reel's owner can read them
       match /views/{viewerId} {

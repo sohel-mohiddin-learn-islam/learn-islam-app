@@ -1,3 +1,4 @@
+import ReportSheet from "@/components/ReportSheet";
 import { useEffect, useState } from "react";
 import { useLocation, useRoute } from "wouter";
 import { ArrowLeft, Bell, BellOff, Clock, Palette, Search, Shield, Type, UserRound, Users, MoreHorizontal, MessageSquare, Phone, Video } from "lucide-react";
@@ -31,6 +32,7 @@ export default function ChatInfo() {
   const [nick, setNick] = useState("");
   const [q, setQ] = useState("");
   const [blocked, setBlocked] = useState(false);
+  const [rep, setRep] = useState(false);
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
@@ -170,6 +172,8 @@ export default function ChatInfo() {
         <div className="px-5 space-y-3">
           <button onClick={async () => { blocked ? await unblockUser(me, other) : await blockUser(me, other); setBlocked(!blocked); }}
             className="w-full text-left px-4 py-3 rounded-xl border border-border">{blocked ? "Unblock" : "Block"} {name}</button>
+          <button onClick={() => setRep(true)} className="w-full text-left px-4 py-3 rounded-xl border border-border text-red-400">⚑ Report {name}</button>
+          {rep && <ReportSheet target={{ kind: "chat", targetId: other, ownerId: other, ownerName: name }} onClose={() => setRep(false)} />}
           <p className="text-sm text-foreground/60">Blocked people can't find your profile or message you. Who can message you is set in Settings.</p>
         </div>
       )}

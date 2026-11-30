@@ -18,6 +18,8 @@ import { notify } from "@/lib/notifications";
 
 type Comment = { id: string; userId: string; userName: string; text: string; createdAt: any };
 
+import ReportSheet, { type ReportTarget } from "@/components/ReportSheet";
+
 export default function CommentsSheet({
   postId,
   postOwnerId,
@@ -34,6 +36,7 @@ export default function CommentsSheet({
   const [comments, setComments] = useState<Comment[] | null>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
+  const [rep, setRep] = useState<ReportTarget | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = () =>
@@ -100,11 +103,15 @@ export default function CommentsSheet({
                 <span className="font-semibold mr-2">{c.userName}<VerifiedBadge uid={c.userId} size={13} /></span>
                 <span>{c.text}</span>
               </div>
+              {user && c.userId !== user.uid && (
+                <button onClick={() => setRep({ kind: "comment", targetId: `${postId}/${c.id}`, ownerId: c.userId, ownerName: c.userName, preview: c.text })} className="text-foreground/40" aria-label="Report comment">⚑</button>
+              )}
               {user && (c.userId === user.uid || postOwnerId === user.uid) && (
                 <button onClick={() => remove(c)} className="text-foreground/50" aria-label="Delete comment">🗑</button>
               )}
             </div>
           ))}
+          {rep && <ReportSheet target={rep} onClose={() => setRep(null)} />}
           {hiddenCount > 0 && (
             <p className="text-xs text-foreground/50 py-2">{hiddenCount} comment(s) hidden by your Hidden Words.</p>
           )}
