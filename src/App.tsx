@@ -64,6 +64,10 @@ const ArabicLetters = lazy(() => import("@/pages/ArabicLetters"));
 const DailyQuiz = lazy(() => import("@/pages/DailyQuiz"));
 const KidsMode = lazy(() => import("@/pages/KidsMode"));
 const AskScholar = lazy(() => import("@/pages/AskScholar"));
+const Nearby = lazy(() => import("@/pages/Nearby"));
+const DuaRequests = lazy(() => import("@/pages/DuaRequests"));
+const Circles = lazy(() => import("@/pages/Circles"));
+const Charity = lazy(() => import("@/pages/Charity"));
 const Memorize = lazy(() => import("@/pages/Memorize"));
 const Deeds = lazy(() => import("@/pages/Deeds"));
 const SubmitNaat = lazy(() => import("@/pages/SubmitNaat"));
@@ -141,6 +145,10 @@ function Router() {
           <Route path="/daily-quiz" component={DailyQuiz}/>
           <Route path="/kids-mode" component={KidsMode}/>
           <Route path="/ask-scholar" component={AskScholar}/>
+          <Route path="/nearby" component={Nearby}/>
+          <Route path="/dua-requests" component={DuaRequests}/>
+          <Route path="/circles" component={Circles}/>
+          <Route path="/charity" component={Charity}/>
           <Route path="/challenge" component={ChallengePage}/>
           <Route path="/earnings" component={Earnings}/>
           <Route path="/qibla" component={Qibla}/>

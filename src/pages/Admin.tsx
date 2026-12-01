@@ -10,6 +10,7 @@ import { dismissReport, getReports, removeReportedPost, type Report } from "@/li
 import { announceWinners, getRecentChallenges, saveChallenge, weekIdOf, type Challenge } from "@/lib/challenge";
 import { getAllPayouts, setPayoutStatus, type Payout } from "@/lib/tips";
 import { answerQuestion, openQuestions, type Question } from "@/lib/scholar";
+import { closeCampaign, createCampaign, donationsFor, getCampaigns, recalcRaised, type Campaign, type Donation } from "@/lib/community";
 import VerifiedBadge, { markVerified } from "@/components/VerifiedBadge";
 
 type U = { uid: string; name: string; photo: string | null; verified: boolean };
@@ -57,6 +58,12 @@ export default function Admin() {
   const loadQs = () => openQuestions().then(setQs).catch(() => {});
   useEffect(() => { if (isAdmin) loadQs(); }, [isAdmin]);
   const sendAns = async (q: Question) => { const a = (ans[q.id] || "").trim(); if (a.length < 3) return; try { await answerQuestion(q.id, a, user?.displayName || "Scholar"); loadQs(); } catch (e: any) { setMsg("Could not answer: " + (e?.code || "")); } };
+  const [camps, setCamps] = useState<Campaign[]>([]);
+  const [don, setDon] = useState<{ title: string; list: Donation[] } | null>(null);
+  const [cf2, setCf2] = useState({ title: "", story: "", orgName: "", goal: "" });
+  const loadCamps = () => getCampaigns().then(setCamps).catch(() => {});
+  useEffect(() => { if (isAdmin) loadCamps(); }, [isAdmin]);
+  const addCamp = async () => { const g = parseInt(cf2.goal); if (!cf2.title.trim() || !cf2.orgName.trim() || !g) return setMsg("Add title, organisation and goal."); try { await createCampaign({ title: cf2.title.trim(), story: cf2.story.trim(), orgName: cf2.orgName.trim(), goal: g }); setCf2({ title: "", story: "", orgName: "", goal: "" }); loadCamps(); } catch (e: any) { setMsg("Could not create: " + (e?.code || "")); } };
   const loadReqs = () => getAllNaatRequests().then(setReqs).catch(() => {});
   useEffect(() => { if (isAdmin) loadReqs(); }, [isAdmin]);
   const approveReq = async (r: NaatRequest) => { try { await approveNaatRequest(r); setMsg(`Approved “${r.title}”. It is now in the library.`); } catch (e: any) { setMsg("Could not approve: " + (e?.code || e?.message || "")); } loadReqs(); };
@@ -132,6 +139,27 @@ export default function Admin() {
       {msg && <p className="text-sm mb-2 text-primary">{msg}</p>}
       <div className="divide-y divide-border">{results.map((u) => <Row key={u.uid} u={u} />)}</div>
       {q.trim() && !results.length && <p className="text-sm text-foreground/50 py-3">No accounts found. Names match from the first letters.</p>}
+      <h2 className="font-bold mt-8 mb-2">Charity campaigns</h2>
+      <p className="text-xs text-muted-foreground mb-2">Only list organisations you have verified. Check each donation's payment id in Razorpay, then tap Recalculate to update the public total.</p>
+      <div className="rounded-2xl border border-border p-3 mb-3 space-y-2">
+        <input value={cf2.title} onChange={(e) => setCf2({ ...cf2, title: e.target.value })} placeholder="Campaign title" className="w-full bg-muted rounded-xl px-3 py-2 outline-none" />
+        <input value={cf2.orgName} onChange={(e) => setCf2({ ...cf2, orgName: e.target.value })} placeholder="Organisation name" className="w-full bg-muted rounded-xl px-3 py-2 outline-none" />
+        <textarea value={cf2.story} onChange={(e) => setCf2({ ...cf2, story: e.target.value })} rows={3} placeholder="Story and how the money will be used" className="w-full bg-muted rounded-xl px-3 py-2 outline-none" />
+        <input value={cf2.goal} inputMode="numeric" onChange={(e) => setCf2({ ...cf2, goal: e.target.value.replace(/\D/g, "") })} placeholder="Goal in rupees" className="w-full bg-muted rounded-xl px-3 py-2 outline-none" />
+        <button onClick={addCamp} className="w-full rounded-full bg-primary text-primary-foreground py-2.5 font-semibold">Add campaign</button>
+      </div>
+      {camps.map((c) => (
+        <div key={c.id} className="py-2 border-b border-border text-sm">
+          <p><b>{c.title}</b> · ₹{c.raised} / ₹{c.goal} · {c.status}</p>
+          <div className="flex gap-2 mt-1 flex-wrap">
+            <button onClick={async () => { const t = await recalcRaised(c.id).catch(() => -1); setMsg(t >= 0 ? `Raised total is now ₹${t}` : "Could not recalculate"); loadCamps(); }} className="rounded-full bg-muted px-3 py-1.5">Recalculate</button>
+            <button onClick={async () => setDon({ title: c.title, list: await donationsFor(c.id).catch(() => []) })} className="rounded-full bg-muted px-3 py-1.5">Donations</button>
+            {c.status === "active" && <button onClick={async () => { await closeCampaign(c.id).catch(() => {}); loadCamps(); }} className="rounded-full bg-muted px-3 py-1.5">Close</button>}
+          </div>
+        </div>
+      ))}
+      {don && <div className="rounded-2xl border border-border p-3 my-2 text-xs"><p className="font-semibold mb-1">{don.title} · {don.list.length} donations <button onClick={() => setDon(null)} className="underline ml-2">hide</button></p>{don.list.map((d) => <p key={d.id}>₹{d.amount} · {d.donorName} · {d.paymentId}</p>)}</div>}
+
       <h2 className="font-bold mt-8 mb-2">Scholar questions ({qs.length} open)</h2>
       {qs.map((q) => (
         <div key={q.id} className="rounded-2xl border border-border p-3 mb-2 text-sm">
