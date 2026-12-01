@@ -494,6 +494,8 @@ export default function Settings() {
               <Row icon="📣" label="Ads (promote your reel)" onClick={() => setLocation("/ads")} />
               <Row icon="🎙️" label="Submit your naat (₹50)" onClick={() => setLocation("/submit-naat")} />
               <Row icon="💚" label="My earnings (tips)" onClick={() => setLocation("/earnings")} />
+              <Row icon="🔔" label="Reminders and language" onClick={() => setLocation("/notification-settings")} />
+              <Row icon="☁️" label="Backup, export and delete account" onClick={() => setLocation("/my-data")} />
               {user.email === "sohelsk9032899952@gmail.com" && <Row icon="✅" label="Admin: green ticks & naat requests" onClick={() => setLocation("/admin")} />}
               <Row icon="🪪" label="Accounts Center" onClick={() => setLocation("/accounts-center")} />
               <Row icon="👤" label="Edit profile" onClick={() => setLocation("/account")} />

@@ -68,6 +68,8 @@ const Nearby = lazy(() => import("@/pages/Nearby"));
 const DuaRequests = lazy(() => import("@/pages/DuaRequests"));
 const Circles = lazy(() => import("@/pages/Circles"));
 const Charity = lazy(() => import("@/pages/Charity"));
+const MyData = lazy(() => import("@/pages/MyData"));
+const NotificationSettings = lazy(() => import("@/pages/NotificationSettings"));
 const Memorize = lazy(() => import("@/pages/Memorize"));
 const Deeds = lazy(() => import("@/pages/Deeds"));
 const SubmitNaat = lazy(() => import("@/pages/SubmitNaat"));
@@ -149,6 +151,8 @@ function Router() {
           <Route path="/dua-requests" component={DuaRequests}/>
           <Route path="/circles" component={Circles}/>
           <Route path="/charity" component={Charity}/>
+          <Route path="/my-data" component={MyData}/>
+          <Route path="/notification-settings" component={NotificationSettings}/>
           <Route path="/challenge" component={ChallengePage}/>
           <Route path="/earnings" component={Earnings}/>
           <Route path="/qibla" component={Qibla}/>

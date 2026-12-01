@@ -7,6 +7,8 @@ import CallManager from "@/components/CallManager";
 import UnreadDot from "@/components/UnreadDot";
 import InstallHint from "@/components/InstallHint";
 import { KIDS_ALLOWED, kidsOn } from "@/lib/kids";
+import { applyUi, tr, useUi } from "@/lib/i18n";
+import { dailyTasks } from "@/lib/backup";
 import { Search as SearchIcon, Home, BookOpen, Hand, Compass, Hash, Menu, X, BookText, Scroll, Star, Users, Calendar, Heart, MessageCircle, Flame, Info, Moon, Sun, Sparkles, Gamepad2 } from "lucide-react";
 
 const bottomNav = [
@@ -50,6 +52,9 @@ export function Layout({ children }: LayoutProps) {
   const [isDark, setIsDark] = useState(true);
   const [photoFailed, setPhotoFailed] = useState(false);
 
+  const ui = useUi();
+  useEffect(() => { applyUi(); }, []);
+  useEffect(() => { if (user?.uid) { const t = setTimeout(() => { dailyTasks(user.uid).catch(() => {}); }, 8000); return () => clearTimeout(t); } }, [user?.uid]);
   // Kids mode: only child-friendly pages are allowed until a parent turns it off
   useEffect(() => { if (kidsOn() && !KIDS_ALLOWED.some((a) => location === a || location.startsWith(a + "/"))) setLocation("/kids-mode"); }, [location]);
 
@@ -131,7 +136,7 @@ export function Layout({ children }: LayoutProps) {
                 ) : (
                   <Link href={item.href} className="flex flex-col items-center gap-0.5">
                     <item.icon className={`w-6 h-6 ${isActive ? 'text-primary' : 'text-muted-foreground'}`}/>
-                    <span className={`text-xs ${isActive ? 'text-primary font-medium' : 'text-muted-foreground'}`}>{item.label}</span>
+                    <span className={`text-xs ${isActive ? 'text-primary font-medium' : 'text-muted-foreground'}`}>{tr(item.label, ui)}</span>
                     {isActive && <div className="w-1 h-1 rounded-full bg-primary"/>}
                   </Link>
                 )}
@@ -152,7 +157,7 @@ export function Layout({ children }: LayoutProps) {
                 <Link key={item.href} href={item.href} onClick={()=>setShowMore(false)}>
                   <div className="flex flex-col items-center gap-1 p-3 rounded-2xl bg-muted active:bg-primary/10">
                     <item.icon className="w-6 h-6 text-primary"/>
-                    <span className="text-xs text-center text-foreground font-medium leading-tight">{item.label}</span>
+                    <span className="text-xs text-center text-foreground font-medium leading-tight">{tr(item.label, ui)}</span>
                   </div>
                 </Link>
               ))}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { collection, deleteField, doc, getDoc, getDocs, limit, query, updateDoc, where } from "firebase/firestore";
+import { collection, deleteField, doc, getCountFromServer, getDoc, getDocs, limit, query, updateDoc, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { ADMIN_EMAIL } from "@/lib/ads";
@@ -64,6 +64,16 @@ export default function Admin() {
   const loadCamps = () => getCampaigns().then(setCamps).catch(() => {});
   useEffect(() => { if (isAdmin) loadCamps(); }, [isAdmin]);
   const addCamp = async () => { const g = parseInt(cf2.goal); if (!cf2.title.trim() || !cf2.orgName.trim() || !g) return setMsg("Add title, organisation and goal."); try { await createCampaign({ title: cf2.title.trim(), story: cf2.story.trim(), orgName: cf2.orgName.trim(), goal: g }); setCf2({ title: "", story: "", orgName: "", goal: "" }); loadCamps(); } catch (e: any) { setMsg("Could not create: " + (e?.code || "")); } };
+  const [stats, setStats] = useState<Record<string, string> | null>(null);
+  const loadStats = async () => {
+    const cnt = async (c: string, ...w: any[]) => { try { return (await getCountFromServer(w.length ? query(collection(db, c), ...w) : collection(db, c))).data().count; } catch { return -1; } };
+    const sum = async (c: string, f: string) => { try { return (await getDocs(query(collection(db, c), limit(1000)))).docs.reduce((a, d) => a + ((d.data() as any)[f] || 0), 0); } catch { return -1; } };
+    const iso = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+    const [users, posts, ads, qOpen, rep, dau, wau, tips, tipSum, don, donSum, circles] = await Promise.all([cnt("users"), cnt("posts"), cnt("ads"), cnt("questions", where("status", "==", "open")), cnt("reports"), cnt("dailyActive", where("day", "==", iso(0))), cnt("dailyActive", where("day", ">=", iso(6))), cnt("tips"), sum("tips", "amount"), cnt("donations"), sum("donations", "amount"), cnt("circles")]);
+    const f = (n: number) => (n < 0 ? "?" : String(n));
+    setStats({ "Users": f(users), "Reels": f(posts), "Active today": f(dau), "Active (7 days, visits)": f(wau), "Ads": f(ads), "Tips": `${f(tips)} · ₹${f(tipSum)}`, "Donations": `${f(don)} · ₹${f(donSum)}`, "Study circles": f(circles), "Open questions": f(qOpen), "Open reports": f(rep) });
+  };
+  useEffect(() => { if (isAdmin) loadStats(); }, [isAdmin]);
   const loadReqs = () => getAllNaatRequests().then(setReqs).catch(() => {});
   useEffect(() => { if (isAdmin) loadReqs(); }, [isAdmin]);
   const approveReq = async (r: NaatRequest) => { try { await approveNaatRequest(r); setMsg(`Approved “${r.title}”. It is now in the library.`); } catch (e: any) { setMsg("Could not approve: " + (e?.code || e?.message || "")); } loadReqs(); };
@@ -139,6 +149,10 @@ export default function Admin() {
       {msg && <p className="text-sm mb-2 text-primary">{msg}</p>}
       <div className="divide-y divide-border">{results.map((u) => <Row key={u.uid} u={u} />)}</div>
       {q.trim() && !results.length && <p className="text-sm text-foreground/50 py-3">No accounts found. Names match from the first letters.</p>}
+      <h2 className="font-bold mt-8 mb-2">App numbers <button onClick={loadStats} className="text-xs underline ml-2 font-normal">refresh</button></h2>
+      <div className="grid grid-cols-2 gap-2 mb-2">{stats ? Object.entries(stats).map(([k, v]) => <div key={k} className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">{k}</p><p className="text-lg font-bold">{v}</p></div>) : <p className="text-sm text-muted-foreground">Loading…</p>}</div>
+      <p className="text-xs text-muted-foreground">A "?" means that number could not be read. "Active" counts people who opened the app while signed in (once a day each).</p>
+
       <h2 className="font-bold mt-8 mb-2">Charity campaigns</h2>
       <p className="text-xs text-muted-foreground mb-2">Only list organisations you have verified. Check each donation's payment id in Razorpay, then tap Recalculate to update the public total.</p>
       <div className="rounded-2xl border border-border p-3 mb-3 space-y-2">

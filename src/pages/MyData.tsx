@@ -1,0 +1,37 @@
+import { useEffect, useState } from "react";
+import { Share } from "@capacitor/share";
+import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
+import Shell, { Btn, Card, Hero } from "@/components/Shell";
+import { useAuth } from "@/contexts/AuthContext";
+import { autoOn, backupNow, deleteMyData, exportMyData, lastBackup, restoreNow, setAuto } from "@/lib/backup";
+
+/** Cloud backup, a copy of your data, and account deletion. */
+export default function MyData() {
+  const { user, signOut } = useAuth();
+  const [msg, setMsg] = useState(""), [busy, setBusy] = useState(""), [auto, setAutoState] = useState(autoOn()), [last, setLast] = useState(lastBackup()), [confirmText, setConfirmText] = useState("");
+  useEffect(() => { setLast(lastBackup()); }, [busy]);
+  if (!user) return <Shell title="My data"><p>Please sign in.</p></Shell>;
+  const run = async (name: string, f: () => Promise<void>) => { setBusy(name); setMsg(""); try { await f(); } catch (e: any) { setMsg(e?.message || "Something went wrong."); } setBusy(""); };
+  const backup = () => run("b", async () => { const n = await backupNow(user.uid); setMsg(`Backed up ${n} items.`); });
+  const restore = () => run("r", async () => { if (!confirm("Replace the data on this phone with your last backup?")) return; const n = await restoreNow(user.uid); setMsg(n === null ? "No backup found yet." : `Restored ${n} items. Reopen the app to see them everywhere.`); });
+  const exp = () => run("e", async () => { const d = await exportMyData(user.uid); const text = JSON.stringify(d, null, 2); try { await Share.share({ title: "My Learn Islam data", text, dialogTitle: "Save or send your data" }); } catch { try { await navigator.clipboard.writeText(text); setMsg("Copied your data to the clipboard."); } catch { setMsg("Could not export on this device."); } } });
+  const del = () => run("d", async () => {
+    if (confirmText.trim().toUpperCase() !== "DELETE") { setMsg("Type DELETE to confirm."); return; }
+    await deleteMyData(user.uid);
+    try { await FirebaseAuthentication.deleteUser(); } catch (e: any) { setMsg("Your data was removed, but Google needs a fresh sign-in to finish deleting the login. Sign out, sign in again, and tap delete once more."); return; }
+    try { await signOut(); } catch { /* ignore */ }
+    window.location.href = import.meta.env.BASE_URL || "/";
+  });
+  return (
+    <Shell title="My data">
+      <Hero><p className="text-2xl font-bold">Your data is yours</p><p className="text-sm text-white/70 mt-1">Back up your habits and progress, take a copy, or delete your account.</p></Hero>
+      <Card><p className="font-semibold">Cloud backup</p><p className="text-xs text-white/55 mb-2">Saves Daily Deeds, tasbih, memorisation, Qur'an plan, Qaza, Zakat numbers and settings, so a new phone does not start from zero. {last ? "Last backup: " + new Date(last).toLocaleString() : "No backup yet."}</p>
+        <label className="flex items-center gap-2 text-sm mb-2"><input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); setAutoState(e.target.checked); }} /> Back up automatically once a day</label>
+        <div className="flex gap-2"><Btn disabled={!!busy} onClick={backup} className="flex-1">{busy === "b" ? "Saving…" : "Back up now"}</Btn><button disabled={!!busy} onClick={restore} className="flex-1 rounded-2xl bg-white/10 py-3 font-semibold">{busy === "r" ? "Restoring…" : "Restore"}</button></div></Card>
+      <Card><p className="font-semibold">Download my data</p><p className="text-xs text-white/55 mb-2">A copy of your profile, reels, questions, tips, donations and phone data as a text file you can save or share.</p><button disabled={!!busy} onClick={exp} className="w-full rounded-2xl bg-white/10 py-3 font-semibold">{busy === "e" ? "Preparing…" : "Export my data"}</button></Card>
+      <Card className="border-red-400/40"><p className="font-semibold text-red-300">Delete my account</p><p className="text-xs text-white/55 my-2">This removes your profile, reels, stories, follows, questions and backup, and then your login. It cannot be undone. Messages you sent stay visible to the other person. Payments you made are kept for accounting, as the law requires.</p>
+        <input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} placeholder="Type DELETE" className="w-full bg-white/10 rounded-xl px-3 py-2.5 outline-none mb-2" /><button disabled={!!busy} onClick={del} className="w-full rounded-2xl bg-red-500 py-3 font-bold">{busy === "d" ? "Deleting…" : "Delete my account"}</button></Card>
+      {msg && <p className="rounded-xl bg-white/10 text-sm px-3 py-2">{msg}</p>}
+    </Shell>
+  );
+}

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { BookOpen, BookText, Heart, Scroll, Hand, Star, Users, Calendar, Compass, Hash, MessageCircle, Flame, Info, ListChecks, Brain, Trophy, Calculator, BookMarked, Moon, CalendarClock, RotateCcw, Languages, Lightbulb, Baby, MessageSquareQuote, MapPin, HandHeart, UsersRound } from "lucide-react";
 import { Link } from "wouter";
+import { tr, useUi } from "@/lib/i18n";
 import { registerPlugin } from "@capacitor/core";
 import NextPrayerCard, { ADHAN_CHOICES, getAdhan, type Upcoming } from "@/components/NextPrayerCard";
 import { CalculationMethod, Coordinates, PrayerTimes } from "adhan";
@@ -134,6 +135,7 @@ async function scheduleNativeNotifications(days: Date[][], prayerNames: string[]
 }
 
 export default function HomePage() {
+  const ui = useUi();
   const [adhan, setAdhanState] = useState(getAdhan());
   const [upcoming, setUpcoming] = useState<Upcoming[]>([]);
   const setAdhan = (id: string) => { setAdhanState(id); try { localStorage.setItem("li_adhan", id); } catch { /* ignore */ } };
@@ -370,7 +372,7 @@ export default function HomePage() {
                 <div className={`w-14 h-14 rounded-2xl ${f.color} flex items-center justify-center shadow-md border border-yellow-400/20`}>
                   <f.icon className="w-6 h-6 text-yellow-300" />
                 </div>
-                <span className="text-xs text-center text-muted-foreground font-medium leading-tight">{f.label}</span>
+                <span className="text-xs text-center text-muted-foreground font-medium leading-tight">{tr(f.label, ui)}</span>
               </div>
             </Link>
           ))}
