@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -6,6 +6,7 @@ import NotificationWatcher from "@/components/NotificationWatcher";
 import CallManager from "@/components/CallManager";
 import UnreadDot from "@/components/UnreadDot";
 import InstallHint from "@/components/InstallHint";
+import { KIDS_ALLOWED, kidsOn } from "@/lib/kids";
 import { Search as SearchIcon, Home, BookOpen, Hand, Compass, Hash, Menu, X, BookText, Scroll, Star, Users, Calendar, Heart, MessageCircle, Flame, Info, Moon, Sun, Sparkles, Gamepad2 } from "lucide-react";
 
 const bottomNav = [
@@ -48,6 +49,9 @@ export function Layout({ children }: LayoutProps) {
   const { user, signOut } = useAuth();
   const [isDark, setIsDark] = useState(true);
   const [photoFailed, setPhotoFailed] = useState(false);
+
+  // Kids mode: only child-friendly pages are allowed until a parent turns it off
+  useEffect(() => { if (kidsOn() && !KIDS_ALLOWED.some((a) => location === a || location.startsWith(a + "/"))) setLocation("/kids-mode"); }, [location]);
 
   const toggleTheme = () => {
     setIsDark(!isDark);

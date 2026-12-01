@@ -9,6 +9,7 @@ import { dismissNaatReport, getNaatReports, takeDownNaat, type NaatReport } from
 import { dismissReport, getReports, removeReportedPost, type Report } from "@/lib/reports";
 import { announceWinners, getRecentChallenges, saveChallenge, weekIdOf, type Challenge } from "@/lib/challenge";
 import { getAllPayouts, setPayoutStatus, type Payout } from "@/lib/tips";
+import { answerQuestion, openQuestions, type Question } from "@/lib/scholar";
 import VerifiedBadge, { markVerified } from "@/components/VerifiedBadge";
 
 type U = { uid: string; name: string; photo: string | null; verified: boolean };
@@ -51,6 +52,11 @@ export default function Admin() {
   const loadPays = () => getAllPayouts().then(setPays).catch(() => {});
   useEffect(() => { if (isAdmin) loadPays(); }, [isAdmin]);
   const payDone = async (p: Payout, st: "paid" | "rejected") => { try { await setPayoutStatus(p.id, st, st === "rejected" ? prompt("Reason (optional)") || "" : ""); loadPays(); } catch (e: any) { setMsg("Could not update: " + (e?.code || "")); } };
+  const [qs, setQs] = useState<Question[]>([]);
+  const [ans, setAns] = useState<Record<string, string>>({});
+  const loadQs = () => openQuestions().then(setQs).catch(() => {});
+  useEffect(() => { if (isAdmin) loadQs(); }, [isAdmin]);
+  const sendAns = async (q: Question) => { const a = (ans[q.id] || "").trim(); if (a.length < 3) return; try { await answerQuestion(q.id, a, user?.displayName || "Scholar"); loadQs(); } catch (e: any) { setMsg("Could not answer: " + (e?.code || "")); } };
   const loadReqs = () => getAllNaatRequests().then(setReqs).catch(() => {});
   useEffect(() => { if (isAdmin) loadReqs(); }, [isAdmin]);
   const approveReq = async (r: NaatRequest) => { try { await approveNaatRequest(r); setMsg(`Approved “${r.title}”. It is now in the library.`); } catch (e: any) { setMsg("Could not approve: " + (e?.code || e?.message || "")); } loadReqs(); };
@@ -126,6 +132,15 @@ export default function Admin() {
       {msg && <p className="text-sm mb-2 text-primary">{msg}</p>}
       <div className="divide-y divide-border">{results.map((u) => <Row key={u.uid} u={u} />)}</div>
       {q.trim() && !results.length && <p className="text-sm text-foreground/50 py-3">No accounts found. Names match from the first letters.</p>}
+      <h2 className="font-bold mt-8 mb-2">Scholar questions ({qs.length} open)</h2>
+      {qs.map((q) => (
+        <div key={q.id} className="rounded-2xl border border-border p-3 mb-2 text-sm">
+          <p className="text-xs text-muted-foreground">{q.askerName}{q.isPublic ? " · public" : " · private"}</p><p className="font-semibold">{q.text}</p>
+          <textarea value={ans[q.id] || ""} onChange={(e) => setAns({ ...ans, [q.id]: e.target.value })} rows={3} placeholder="Write the answer…" className="w-full bg-muted rounded-xl px-3 py-2 mt-2 outline-none" />
+          <button onClick={() => sendAns(q)} className="mt-2 rounded-full bg-primary text-primary-foreground px-4 py-1.5 font-semibold">Send answer</button>
+        </div>
+      ))}
+
       <h2 className="font-bold mt-8 mb-2">Creator payouts ({pays.filter((p) => p.status === "pending").length} pending)</h2>
       <p className="text-xs text-muted-foreground mb-2">Send the amount to the UPI id yourself, then tap Mark paid. Check the creator's tips in the Razorpay dashboard if in doubt.</p>
       {pays.map((p) => (

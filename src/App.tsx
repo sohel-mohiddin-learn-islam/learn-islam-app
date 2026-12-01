@@ -60,6 +60,10 @@ const Qaza = lazy(() => import("@/pages/Qaza"));
 const Khatam = lazy(() => import("@/pages/Khatam"));
 const Ramadan = lazy(() => import("@/pages/Ramadan"));
 const IslamicDates = lazy(() => import("@/pages/IslamicDates"));
+const ArabicLetters = lazy(() => import("@/pages/ArabicLetters"));
+const DailyQuiz = lazy(() => import("@/pages/DailyQuiz"));
+const KidsMode = lazy(() => import("@/pages/KidsMode"));
+const AskScholar = lazy(() => import("@/pages/AskScholar"));
 const Memorize = lazy(() => import("@/pages/Memorize"));
 const Deeds = lazy(() => import("@/pages/Deeds"));
 const SubmitNaat = lazy(() => import("@/pages/SubmitNaat"));
@@ -133,6 +137,10 @@ function Router() {
           <Route path="/khatam" component={Khatam}/>
           <Route path="/ramadan" component={Ramadan}/>
           <Route path="/islamic-dates" component={IslamicDates}/>
+          <Route path="/arabic" component={ArabicLetters}/>
+          <Route path="/daily-quiz" component={DailyQuiz}/>
+          <Route path="/kids-mode" component={KidsMode}/>
+          <Route path="/ask-scholar" component={AskScholar}/>
           <Route path="/challenge" component={ChallengePage}/>
           <Route path="/earnings" component={Earnings}/>
           <Route path="/qibla" component={Qibla}/>

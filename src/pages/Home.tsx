@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { BookOpen, BookText, Heart, Scroll, Hand, Star, Users, Calendar, Compass, Hash, MessageCircle, Flame, Info, ListChecks, Brain, Trophy, Calculator, BookMarked, Moon, CalendarClock, RotateCcw } from "lucide-react";
+import { BookOpen, BookText, Heart, Scroll, Hand, Star, Users, Calendar, Compass, Hash, MessageCircle, Flame, Info, ListChecks, Brain, Trophy, Calculator, BookMarked, Moon, CalendarClock, RotateCcw, Languages, HelpCircle, Baby, MessageSquareQuote } from "lucide-react";
 import { Link } from "wouter";
 import { registerPlugin } from "@capacitor/core";
 import NextPrayerCard, { ADHAN_CHOICES, getAdhan, type Upcoming } from "@/components/NextPrayerCard";
@@ -26,6 +26,10 @@ const features = [
   { href: "/ramadan", icon: Moon, label: "Ramadan Planner", color: "bg-emerald-700" },
   { href: "/qaza", icon: RotateCcw, label: "Qaza Tracker", color: "bg-emerald-800" },
   { href: "/islamic-dates", icon: CalendarClock, label: "Islamic Dates", color: "bg-emerald-700" },
+  { href: "/arabic", icon: Languages, label: "Arabic Letters", color: "bg-emerald-800" },
+  { href: "/daily-quiz", icon: HelpCircle, label: "Daily Quiz", color: "bg-emerald-700" },
+  { href: "/ask-scholar", icon: MessageSquareQuote, label: "Ask a Scholar", color: "bg-emerald-800" },
+  { href: "/kids-mode", icon: Baby, label: "Kids Mode", color: "bg-emerald-700" },
   { href: "/calendar", icon: Calendar, label: "Calendar", color: "bg-emerald-800" },
   { href: "/asmaul-husna", icon: Star, label: "99 Names", color: "bg-emerald-700" },
   { href: "/karbala", icon: Flame, label: "Karbala", color: "bg-emerald-800" },
