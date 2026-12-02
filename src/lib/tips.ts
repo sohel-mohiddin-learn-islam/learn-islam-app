@@ -1,6 +1,6 @@
 import { addDoc, collection, doc, getDocs, limit, orderBy, query, updateDoc, where } from "firebase/firestore";
 import { db } from "./firebase";
-import { checkPayment, startBrowserPayment } from "./ads";
+import { authedPost, checkPayment, startBrowserPayment } from "./ads";
 
 export const TIP_AMOUNTS = [10, 20, 50, 100, 200];
 export const CREATOR_SHARE = 0.8; // creator keeps 80%, the app keeps 20%
@@ -15,7 +15,7 @@ export const getPendingTip = (): PendingTip | null => { try { return JSON.parse(
 export const setPendingTip = (p: PendingTip | null) => { try { p ? localStorage.setItem(PENDING, JSON.stringify(p)) : localStorage.removeItem(PENDING); } catch { /* ignore */ } };
 
 export async function startTip(user: { email?: string | null; displayName?: string | null }, to: { id: string; name: string }, amount: number, postId?: string) {
-  const linkId = await startBrowserPayment(amount, `Tip for ${to.name}`, user.email, user.displayName);
+  const linkId = await startBrowserPayment(amount, `Tip for ${to.name}`, user.email, user.displayName, { kind: "tip", toId: to.id, toName: to.name, ...(postId ? { postId } : {}) });
   setPendingTip({ linkId, toId: to.id, toName: to.name, amount, postId });
   return linkId;
 }
@@ -28,6 +28,9 @@ export async function finishTip(from: { uid: string; displayName?: string | null
   while (Date.now() < until) {
     const r = await checkPayment(p.linkId).catch(() => null);
     if (r?.paid && r.paymentId) {
+      // Preferred: the server confirms the payment and writes the tip itself.
+      const viaServer = await authedPost("/pay/confirm", { id: p.linkId }).then((x) => x?.ok === true).catch(() => false);
+      if (viaServer) { setPendingTip(null); return true; }
       const tip: Omit<Tip, "id"> = { fromId: from.uid, fromName: from.displayName || "User", toId: p.toId, toName: p.toName, amount: p.amount, creatorShare: Math.floor(p.amount * CREATOR_SHARE), paymentId: r.paymentId, createdAt: Date.now(), ...(p.postId ? { postId: p.postId } : {}) };
       await addDoc(collection(db, "tips"), tip);
       setPendingTip(null);

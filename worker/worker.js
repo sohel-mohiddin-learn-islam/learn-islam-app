@@ -112,7 +112,9 @@ async function payCreate(req, env) {
   try { uid = (await verifyIdToken(auth, env)).user_id; } catch { return json({ error: "Please sign in." }, 401); }
   if (!env.RAZORPAY_KEY_SECRET) return json({ error: "Payments are not set up on the server yet." }, 500);
   if (limited(`pay:${uid}`, 6, 60_000)) return json({ error: "Too many payment attempts. Please wait a minute." }, 429);
-  const { amount, description, email, name } = await req.json();
+  const { amount, description, email, name, notes: extra } = await req.json();
+  const safeNotes = {};
+  for (const k of ["kind", "toId", "toName", "postId", "campaignId", "campaignTitle", "donorName"]) if (extra && typeof extra[k] === "string") safeNotes[k] = extra[k].slice(0, 120);
   const rupees = Math.round(Number(amount));
   if (!(rupees >= 1 && rupees <= 50000)) return json({ error: "Bad amount." }, 400);
   const r = await rz(env, "/payment_links", {
@@ -125,7 +127,7 @@ async function payCreate(req, env) {
       customer: { name: String(name || "").slice(0, 50) || undefined, email: String(email || "") || undefined },
       notify: { sms: false, email: false },
       reminder_enable: false,
-      notes: { uid },
+      notes: { ...safeNotes, uid },
       callback_url: "https://sohel-mohiddin-learn-islam.github.io/learn-islam-app/",
       callback_method: "get",
     }),
@@ -183,6 +185,42 @@ async function verifyGrant(req, env) {
   });
   if (!r.ok) return json({ error: "Could not save the tick. Try again." }, 502);
   return json({ ok: true });
+}
+
+
+// ---- Writes a tip or a donation to the database, but only after Razorpay confirms the money arrived ----
+async function payConfirm(req, env) {
+  const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+  let uid, claims;
+  try { claims = await verifyIdToken(auth, env); uid = claims.user_id; } catch { return json({ error: "Please sign in." }, 401); }
+  if (limited(`pc:${uid}`, 20, 60_000)) return json({ error: "Too many requests." }, 429);
+  const { id } = await req.json();
+  if (!/^plink_[A-Za-z0-9]+$/.test(String(id))) return json({ error: "Bad id." }, 400);
+  const j = await (await rz(env, `/payment_links/${id}`)).json();
+  if (j?.notes?.uid !== uid) return json({ error: "Not your payment." }, 403);
+  if (j.status !== "paid") return json({ error: "Payment not completed." }, 402);
+  const pay = (j.payments || []).find((p) => p.status === "captured") || (j.payments || [])[0];
+  const paymentId = pay?.payment_id;
+  if (!paymentId) return json({ error: "No payment found." }, 402);
+  const amount = Math.round((j.amount_paid || 0) / 100);
+  const n = j.notes || {};
+  const sa = JSON.parse(env.FCM_SERVICE_ACCOUNT);
+  const at = await accessToken(sa);
+  const S = (v) => ({ stringValue: String(v) }), I = (v) => ({ integerValue: String(v) });
+  let coll, fields;
+  if (n.kind === "tip" && n.toId && n.toId !== uid) {
+    coll = "tips";
+    fields = { fromId: S(uid), fromName: S(claims.name || "User"), toId: S(n.toId), toName: S(n.toName || "Creator"), amount: I(amount), creatorShare: I(Math.floor(amount * 0.8)), paymentId: S(paymentId), createdAt: I(Date.now()) };
+    if (n.postId) fields.postId = S(n.postId);
+  } else if (n.kind === "donation" && n.campaignId) {
+    coll = "donations";
+    fields = { campaignId: S(n.campaignId), campaignTitle: S(n.campaignTitle || ""), donorId: S(uid), donorName: S(n.donorName || claims.name || "Donor"), amount: I(amount), paymentId: S(paymentId), createdAt: I(Date.now()) };
+  } else return json({ error: "Nothing to confirm." }, 400);
+  // The payment id is the document id, so confirming twice can never count the same money twice.
+  const url = `https://firestore.googleapis.com/v1/projects/${PROJECT(env)}/databases/default/documents/${coll}?documentId=${paymentId}`;
+  const r = await fetch(url, { method: "POST", headers: { Authorization: `Bearer ${at}`, "Content-Type": "application/json" }, body: JSON.stringify({ fields }) });
+  if (!r.ok && r.status !== 409) return json({ error: "Could not save. Try again." }, 502);
+  return json({ ok: true, paymentId, amount });
 }
 
 // ---- TURN credentials for calls (optional: Cloudflare Calls TURN, free tier) ----
@@ -286,6 +324,7 @@ export default {
       if (path === "/translate") return await translate(req, env);
       if (path === "/pay/create") return await payCreate(req, env);
       if (path === "/pay/status") return await payStatus(req, env);
+      if (path === "/pay/confirm") return await payConfirm(req, env);
       if (path === "/pay/refund") return await payRefund(req, env);
       if (path === "/verify/grant") return await verifyGrant(req, env);
       if (path === "/turn") return await turn(req, env);

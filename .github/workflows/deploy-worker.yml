@@ -1,0 +1,37 @@
+name: Deploy Worker
+
+# Publishes worker/worker.js to Cloudflare whenever it changes (or when you run it by hand).
+# One-time setup in GitHub: Settings > Secrets and variables > Actions > Secrets:
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, FCM_SERVICE_ACCOUNT
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "worker/**"
+      - ".github/workflows/deploy-worker.yml"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HAVE_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip politely when the Cloudflare secrets are not added yet
+        if: env.HAVE_TOKEN != 'true'
+        run: echo "CLOUDFLARE_API_TOKEN is not set, so nothing was deployed. This is fine until you add it."
+      - uses: cloudflare/wrangler-action@v3
+        if: env.HAVE_TOKEN == 'true'
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          secrets: |
+            RAZORPAY_KEY_ID
+            RAZORPAY_KEY_SECRET
+            FCM_SERVICE_ACCOUNT
+        env:
+          RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
+          RAZORPAY_KEY_SECRET: ${{ secrets.RAZORPAY_KEY_SECRET }}
+          FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}

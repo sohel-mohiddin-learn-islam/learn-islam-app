@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Shell, { Btn, Card, Hero } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
-import { checkPayment, hasPaymentServer, startBrowserPayment } from "@/lib/ads";
+import { authedPost, checkPayment, hasPaymentServer, startBrowserPayment } from "@/lib/ads";
 import { getCampaigns, saveDonation, type Campaign } from "@/lib/community";
 
 const AMOUNTS = [50, 100, 500, 1000];
@@ -18,7 +18,7 @@ export default function Charity() {
     const until = Date.now() + 10 * 60000;
     while (Date.now() < until) {
       const r = await checkPayment(p.linkId).catch(() => null);
-      if (r?.paid && r.paymentId) { await saveDonation({ campaignId: p.id, campaignTitle: p.title, donorId: user.uid, donorName: user.displayName || "Donor", amount: p.amount, paymentId: r.paymentId }); localStorage.removeItem(PENDING); return true; }
+      if (r?.paid && r.paymentId) { const viaServer = await authedPost("/pay/confirm", { id: p.linkId }).then((x: any) => x?.ok === true).catch(() => false); if (!viaServer) await saveDonation({ campaignId: p.id, campaignTitle: p.title, donorId: user.uid, donorName: user.displayName || "Donor", amount: p.amount, paymentId: r.paymentId }); localStorage.removeItem(PENDING); return true; }
       if (r && (r.status === "expired" || r.status === "cancelled")) { localStorage.removeItem(PENDING); return false; }
       await new Promise((s) => setTimeout(s, 3000));
     }
@@ -27,7 +27,7 @@ export default function Charity() {
   const donate = async () => {
     if (!user || !pick) return setMsg("Please sign in first."); if (!hasPaymentServer) return setMsg("Payments are not available right now.");
     setBusy(true); setMsg("");
-    try { const linkId = await startBrowserPayment(amt, `Donation: ${pick.title}`, user.email, user.displayName); localStorage.setItem(PENDING, JSON.stringify({ linkId, id: pick.id, title: pick.title, amount: amt })); const ok = await wait(); setMsg(ok ? "Jazakallahu khayran! Your donation was received. May Allah accept it." : "We did not receive the payment."); if (ok) setPick(null); }
+    try { const linkId = await startBrowserPayment(amt, `Donation: ${pick.title}`, user.email, user.displayName, { kind: "donation", campaignId: pick.id, campaignTitle: pick.title, donorName: user.displayName || "Donor" }); localStorage.setItem(PENDING, JSON.stringify({ linkId, id: pick.id, title: pick.title, amount: amt })); const ok = await wait(); setMsg(ok ? "Jazakallahu khayran! Your donation was received. May Allah accept it." : "We did not receive the payment."); if (ok) setPick(null); }
     catch (e: any) { setMsg(e?.message || "Could not start the payment."); }
     setBusy(false);
   };

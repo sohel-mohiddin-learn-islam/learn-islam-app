@@ -57,8 +57,8 @@ export const getPending = (): PendingAd | null => { try { return JSON.parse(loca
 export const setPending = (p: PendingAd | null) => { try { p ? localStorage.setItem(PENDING, JSON.stringify(p)) : localStorage.removeItem(PENDING); } catch { /* ignore */ } };
 
 /** Starts a payment in the phone's browser (UPI apps like PhonePe work there). Returns the link id. */
-export async function startBrowserPayment(amountRupees: number, description: string, email?: string | null, name?: string | null): Promise<string> {
-  const { id, url } = await authedPost("/pay/create", { amount: amountRupees, description, email, name });
+export async function startBrowserPayment(amountRupees: number, description: string, email?: string | null, name?: string | null, notes?: Record<string, string>): Promise<string> {
+  const { id, url } = await authedPost("/pay/create", { amount: amountRupees, description, email, name, notes });
   try {
     const { Browser } = await import("@capacitor/browser");
     await Browser.open({ url });
