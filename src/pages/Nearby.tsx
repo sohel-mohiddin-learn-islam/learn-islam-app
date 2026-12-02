@@ -11,6 +11,7 @@ export default function Nearby() {
   const [list, setList] = useState<Place[] | null>(null), [err, setErr] = useState(""), [open, setOpen] = useState<Place | null>(null);
   const [rats, setRats] = useState<Rating[]>([]), [stars, setStars] = useState(5), [text, setText] = useState("");
   useEffect(() => { navigator.geolocation.getCurrentPosition((p) => setPos({ lat: p.coords.latitude, lng: p.coords.longitude }), () => setErr("Allow location so we can find places near you."), { timeout: 15000 }); }, []);
+  const [tick, setTick] = useState(0);
   useEffect(() => { if (!pos) return; setList(null); setErr(""); findNearby(pos.lat, pos.lng, kind).then(setList).catch((e) => { setList([]); setErr(e?.message || "Could not search. Check your internet."); }); }, [pos, kind]);
   useEffect(() => { if (open) { setRats([]); getRatings(open.id).then(setRats).catch(() => {}); } }, [open?.id]);
   const avg = rats.length ? rats.reduce((a, r) => a + r.stars, 0) / rats.length : 0;
@@ -20,7 +21,7 @@ export default function Nearby() {
     <Shell title="Masjids and halal food">
       <Hero><p className="text-2xl font-bold">Find places near you</p><p className="text-sm text-white/70 mt-1">Map data from OpenStreetMap volunteers. Some places may be missing or out of date, so check before you travel.</p></Hero>
       <div className="flex gap-2 mb-3">{([["masjid", "🕌 Masjids"], ["halal", "🍽️ Halal food"]] as const).map(([k, l]) => <button key={k} onClick={() => setKind(k)} className={`flex-1 rounded-full py-2 text-sm ${kind === k ? "bg-white text-black font-semibold" : "bg-white/10"}`}>{l}</button>)}</div>
-      {err && <p className="rounded-xl bg-amber-400/15 text-amber-200 text-sm px-3 py-2 mb-3">{err}</p>}
+      {err && <div className="rounded-xl bg-amber-400/15 text-amber-200 text-sm px-3 py-2 mb-3 flex items-center gap-2"><span className="flex-1">{err}</span>{pos && <button onClick={() => setTick((t) => t + 1)} className="rounded-full bg-white/15 px-3 py-1 font-semibold">Try again</button>}</div>}
       {pos && list === null && <p className="text-white/60">Searching…</p>}
       {list?.length === 0 && !err && <p className="text-white/60">Nothing found within 4 km.</p>}
       {list?.map((p) => <button key={p.id} onClick={() => setOpen(p)} className="w-full text-left rounded-2xl bg-white/[0.06] border border-white/10 p-3 mb-2 flex items-center gap-3"><span className="text-2xl">{p.kind === "masjid" ? "🕌" : "🍽️"}</span><span className="flex-1 min-w-0"><span className="block font-semibold truncate">{p.name}</span><span className="block text-xs text-white/50 truncate">{p.extra || "Tap for directions and reviews"}</span></span><span className="text-sm text-emerald-300 shrink-0">{p.km < 1 ? Math.round(p.km * 1000) + " m" : p.km.toFixed(1) + " km"}</span></button>)}
