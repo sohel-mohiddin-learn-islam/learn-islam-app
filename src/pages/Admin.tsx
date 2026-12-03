@@ -11,6 +11,7 @@ import { announceWinners, getRecentChallenges, saveChallenge, weekIdOf, type Cha
 import { getAllPayouts, setPayoutStatus, type Payout } from "@/lib/tips";
 import { answerQuestion, openQuestions, type Question } from "@/lib/scholar";
 import { closeCampaign, createCampaign, donationsFor, getCampaigns, recalcRaised, type Campaign, type Donation } from "@/lib/community";
+import { clearErrors, getErrors, type AppError } from "@/lib/errors";
 import VerifiedBadge, { markVerified } from "@/components/VerifiedBadge";
 
 type U = { uid: string; name: string; photo: string | null; verified: boolean };
@@ -74,6 +75,9 @@ export default function Admin() {
     setStats({ "Users": f(users), "Reels": f(posts), "Active today": f(dau), "Active (7 days, visits)": f(wau), "Ads": f(ads), "Tips": `${f(tips)} · ₹${f(tipSum)}`, "Donations": `${f(don)} · ₹${f(donSum)}`, "Study circles": f(circles), "Open questions": f(qOpen), "Open reports": f(rep) });
   };
   useEffect(() => { if (isAdmin) loadStats(); }, [isAdmin]);
+  const [errs, setErrs] = useState<AppError[]>([]);
+  const loadErrs = () => getErrors().then(setErrs).catch(() => {});
+  useEffect(() => { if (isAdmin) loadErrs(); }, [isAdmin]);
   const loadReqs = () => getAllNaatRequests().then(setReqs).catch(() => {});
   useEffect(() => { if (isAdmin) loadReqs(); }, [isAdmin]);
   const approveReq = async (r: NaatRequest) => { try { await approveNaatRequest(r); setMsg(`Approved “${r.title}”. It is now in the library.`); } catch (e: any) { setMsg("Could not approve: " + (e?.code || e?.message || "")); } loadReqs(); };
@@ -149,6 +153,10 @@ export default function Admin() {
       {msg && <p className="text-sm mb-2 text-primary">{msg}</p>}
       <div className="divide-y divide-border">{results.map((u) => <Row key={u.uid} u={u} />)}</div>
       {q.trim() && !results.length && <p className="text-sm text-foreground/50 py-3">No accounts found. Names match from the first letters.</p>}
+      <h2 className="font-bold mt-8 mb-2">App errors ({errs.length}) <button onClick={async () => { await clearErrors().catch(() => {}); loadErrs(); }} className="text-xs underline ml-2 font-normal">clear all</button></h2>
+      {errs.length === 0 && <p className="text-sm text-muted-foreground">No errors reported. 🎉</p>}
+      {errs.map((e) => <div key={e.id} className="border-b border-border py-2 text-xs"><p className="font-semibold break-all">{e.message}</p><p className="text-muted-foreground break-all">{e.route} · {e.where} · {new Date(e.at).toLocaleString()}</p><p className="text-muted-foreground break-all">{e.ua}</p></div>)}
+
       <h2 className="font-bold mt-8 mb-2">App numbers <button onClick={loadStats} className="text-xs underline ml-2 font-normal">refresh</button></h2>
       <div className="grid grid-cols-2 gap-2 mb-2">{stats ? Object.entries(stats).map(([k, v]) => <div key={k} className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">{k}</p><p className="text-lg font-bold">{v}</p></div>) : <p className="text-sm text-muted-foreground">Loading…</p>}</div>
       <p className="text-xs text-muted-foreground">A "?" means that number could not be read. "Active" counts people who opened the app while signed in (once a day each).</p>

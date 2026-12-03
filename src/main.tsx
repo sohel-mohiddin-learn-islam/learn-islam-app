@@ -3,13 +3,16 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
 import { initBackButton } from "./lib/backButton";
+import { initErrorReporting, reportError } from "./lib/errors";
 
 initBackButton();
+initErrorReporting();
 
 class RootErrorBoundary extends Component<{ children: ReactNode }, { error: string }> {
   state = { error: "" };
 
   static getDerivedStateFromError(e: unknown) {
+    reportError(String((e as Error)?.message || e), "screen crash");
     return { error: String((e as Error)?.message || e).slice(0, 300) };
   }
 

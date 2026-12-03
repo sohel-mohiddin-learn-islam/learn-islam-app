@@ -13,35 +13,37 @@ import { usePrefs } from "@/lib/prefs";
 import { setJumuahReminder, setRamadanReminders, setAyahReminders } from "@/lib/reminders";
 
 const features = [
-  { href: "/prophets", icon: BookOpen, label: "Prophet Stories", color: "bg-emerald-800" },
-  { href: "/surahs", icon: BookText, label: "Qur'an", color: "bg-emerald-700" },
-  { href: "/hadiths", icon: Scroll, label: "Hadith", color: "bg-emerald-800" },
-  { href: "/duas", icon: Hand, label: "Duas", color: "bg-emerald-700" },
-  { href: "/qibla", icon: Compass, label: "Qibla", color: "bg-emerald-800" },
-  { href: "/tasbih", icon: Hash, label: "Tasbih", color: "bg-emerald-700" },
-  { href: "/challenge", icon: Trophy, label: "Weekly Challenge", color: "bg-emerald-700" },
-  { href: "/memorize", icon: Brain, label: "Memorise Qur'an", color: "bg-emerald-800" },
-  { href: "/deeds", icon: ListChecks, label: "Daily Deeds", color: "bg-emerald-700" },
-  { href: "/zakat", icon: Calculator, label: "Zakat Calculator", color: "bg-emerald-700" },
-  { href: "/khatam", icon: BookMarked, label: "Qur'an Plan", color: "bg-emerald-800" },
-  { href: "/ramadan", icon: Moon, label: "Ramadan Planner", color: "bg-emerald-700" },
-  { href: "/qaza", icon: RotateCcw, label: "Qaza Tracker", color: "bg-emerald-800" },
-  { href: "/islamic-dates", icon: CalendarClock, label: "Islamic Dates", color: "bg-emerald-700" },
-  { href: "/arabic", icon: Languages, label: "Arabic Letters", color: "bg-emerald-800" },
-  { href: "/daily-quiz", icon: Lightbulb, label: "Daily Quiz", color: "bg-emerald-700" },
-  { href: "/ask-scholar", icon: MessageSquareQuote, label: "Ask a Scholar", color: "bg-emerald-800" },
-  { href: "/kids-mode", icon: Baby, label: "Kids Mode", color: "bg-emerald-700" },
-  { href: "/nearby", icon: MapPin, label: "Masjids & Halal Food", color: "bg-emerald-800" },
-  { href: "/dua-requests", icon: Hand, label: "Dua Requests", color: "bg-emerald-700" },
-  { href: "/circles", icon: UsersRound, label: "Study Circles", color: "bg-emerald-800" },
-  { href: "/charity", icon: HandHeart, label: "Charity", color: "bg-emerald-700" },
-  { href: "/calendar", icon: Calendar, label: "Calendar", color: "bg-emerald-800" },
-  { href: "/asmaul-husna", icon: Star, label: "99 Names", color: "bg-emerald-700" },
-  { href: "/karbala", icon: Flame, label: "Karbala", color: "bg-emerald-800" },
-  { href: "/sahabah", icon: Users, label: "Sahabah", color: "bg-emerald-700" },
-  { href: "/kids", icon: Heart, label: "Kids Zone", color: "bg-emerald-800" },
-  { href: "/about", icon: Info, label: "About", color: "bg-emerald-700" },
+  { href: "/prophets", icon: BookOpen, label: "Prophet Stories", color: "bg-emerald-800", cat: "Learn" },
+  { href: "/surahs", icon: BookText, label: "Qur'an", color: "bg-emerald-700", cat: "Qur'an" },
+  { href: "/hadiths", icon: Scroll, label: "Hadith", color: "bg-emerald-800", cat: "Learn" },
+  { href: "/duas", icon: Hand, label: "Duas", color: "bg-emerald-700", cat: "Worship" },
+  { href: "/qibla", icon: Compass, label: "Qibla", color: "bg-emerald-800", cat: "Worship" },
+  { href: "/tasbih", icon: Hash, label: "Tasbih", color: "bg-emerald-700", cat: "Worship" },
+  { href: "/challenge", icon: Trophy, label: "Weekly Challenge", color: "bg-emerald-700", cat: "Community" },
+  { href: "/memorize", icon: Brain, label: "Memorise Qur'an", color: "bg-emerald-800", cat: "Qur'an" },
+  { href: "/deeds", icon: ListChecks, label: "Daily Deeds", color: "bg-emerald-700", cat: "Worship" },
+  { href: "/zakat", icon: Calculator, label: "Zakat Calculator", color: "bg-emerald-700", cat: "Tools" },
+  { href: "/khatam", icon: BookMarked, label: "Qur'an Plan", color: "bg-emerald-800", cat: "Qur'an" },
+  { href: "/ramadan", icon: Moon, label: "Ramadan Planner", color: "bg-emerald-700", cat: "Worship" },
+  { href: "/qaza", icon: RotateCcw, label: "Qaza Tracker", color: "bg-emerald-800", cat: "Worship" },
+  { href: "/islamic-dates", icon: CalendarClock, label: "Islamic Dates", color: "bg-emerald-700", cat: "Tools" },
+  { href: "/arabic", icon: Languages, label: "Arabic Letters", color: "bg-emerald-800", cat: "Learn" },
+  { href: "/daily-quiz", icon: Lightbulb, label: "Daily Quiz", color: "bg-emerald-700", cat: "Learn" },
+  { href: "/ask-scholar", icon: MessageSquareQuote, label: "Ask a Scholar", color: "bg-emerald-800", cat: "Community" },
+  { href: "/kids-mode", icon: Baby, label: "Kids Mode", color: "bg-emerald-700", cat: "Learn" },
+  { href: "/nearby", icon: MapPin, label: "Masjids & Halal Food", color: "bg-emerald-800", cat: "Tools" },
+  { href: "/dua-requests", icon: Hand, label: "Dua Requests", color: "bg-emerald-700", cat: "Community" },
+  { href: "/circles", icon: UsersRound, label: "Study Circles", color: "bg-emerald-800", cat: "Community" },
+  { href: "/charity", icon: HandHeart, label: "Charity", color: "bg-emerald-700", cat: "Community" },
+  { href: "/calendar", icon: Calendar, label: "Calendar", color: "bg-emerald-800", cat: "Tools" },
+  { href: "/asmaul-husna", icon: Star, label: "99 Names", color: "bg-emerald-700", cat: "Learn" },
+  { href: "/karbala", icon: Flame, label: "Karbala", color: "bg-emerald-800", cat: "Learn" },
+  { href: "/sahabah", icon: Users, label: "Sahabah", color: "bg-emerald-700", cat: "Learn" },
+  { href: "/kids", icon: Heart, label: "Kids Zone", color: "bg-emerald-800", cat: "Learn" },
+  { href: "/about", icon: Info, label: "About", color: "bg-emerald-700", cat: "Tools" },
 ];
+
+export const FEATURE_CATS = ["Worship", "Qur'an", "Learn", "Community", "Tools"];
 
 const hijriMonths = ["Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani", "Jumada al-Ula", "Jumada al-Thani", "Rajab", "Sha'ban", "Ramadan", "Shawwal", "Dhu al-Qadah", "Dhu al-Hijjah"];
 
@@ -136,6 +138,10 @@ async function scheduleNativeNotifications(days: Date[][], prayerNames: string[]
 
 export default function HomePage() {
   const ui = useUi();
+  const [q, setQ] = useState('');
+  const [editFav, setEditFav] = useState(false);
+  const [favs, setFavs] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('li_fav') || '[]'); } catch { return []; } });
+  const toggleFav = (h: string) => setFavs((f) => { const n = f.includes(h) ? f.filter((x) => x !== h) : [...f, h]; try { localStorage.setItem('li_fav', JSON.stringify(n)); } catch { /* ignore */ } return n; });
   const [adhan, setAdhanState] = useState(getAdhan());
   const [upcoming, setUpcoming] = useState<Upcoming[]>([]);
   const setAdhan = (id: string) => { setAdhanState(id); try { localStorage.setItem("li_adhan", id); } catch { /* ignore */ } };
@@ -364,19 +370,37 @@ export default function HomePage() {
 
         <VerseCard />
 
-        <h2 className="text-foreground font-serif font-bold text-lg mb-3">Features</h2>
-        <div className="grid grid-cols-4 gap-3">
-          {features.map((f) => (
-            <Link key={f.href} href={f.href}>
-              <div className="flex flex-col items-center gap-1 cursor-pointer group">
-                <div className={`w-14 h-14 rounded-2xl ${f.color} flex items-center justify-center shadow-md border border-yellow-400/20`}>
-                  <f.icon className="w-6 h-6 text-yellow-300" />
-                </div>
-                <span className="text-xs text-center text-muted-foreground font-medium leading-tight">{tr(f.label, ui)}</span>
-              </div>
-            </Link>
-          ))}
+        <div className="flex items-center gap-2 mb-3">
+          <h2 className="text-foreground font-serif font-bold text-lg flex-1">Features</h2>
+          <button onClick={() => setEditFav((v) => !v)} className={`text-xs rounded-full px-3 py-1 border ${editFav ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground"}`}>{editFav ? "Done" : "★ Pin favourites"}</button>
         </div>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search features…" className="w-full bg-muted text-foreground text-sm rounded-xl px-3 py-2.5 border border-border mb-4 outline-none" />
+        {(() => {
+          const ql = q.trim().toLowerCase();
+          const match = (f: (typeof features)[number]) => !ql || f.label.toLowerCase().includes(ql) || tr(f.label, ui).toLowerCase().includes(ql) || f.cat.toLowerCase().includes(ql);
+          const Tile = ({ f }: { f: (typeof features)[number] }) => (
+            <div className="relative">
+              <Link href={f.href}>
+                <div className="flex flex-col items-center gap-1 cursor-pointer group">
+                  <div className={`w-14 h-14 rounded-2xl ${f.color} flex items-center justify-center shadow-md border border-yellow-400/20`}>
+                    <f.icon className="w-6 h-6 text-yellow-300" />
+                  </div>
+                  <span className="text-xs text-center text-muted-foreground font-medium leading-tight">{tr(f.label, ui)}</span>
+                </div>
+              </Link>
+              {editFav && <button onClick={() => toggleFav(f.href)} aria-label="Pin" className="absolute -top-1 right-0 w-6 h-6 rounded-full bg-background border border-border text-sm leading-none">{favs.includes(f.href) ? "★" : "☆"}</button>}
+            </div>
+          );
+          const favList = features.filter((f) => favs.includes(f.href) && match(f));
+          const shown = features.filter(match);
+          if (ql && shown.length === 0) return <p className="text-sm text-muted-foreground mb-4">Nothing found for “{q}”.</p>;
+          return (
+            <>
+              {favList.length > 0 && <><p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">★ Favourites</p><div className="grid grid-cols-4 gap-3 mb-5">{favList.map((f) => <Tile key={"fav" + f.href} f={f} />)}</div></>}
+              {FEATURE_CATS.map((c) => { const items = shown.filter((f) => f.cat === c); return items.length === 0 ? null : <div key={c}><p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">{c}</p><div className="grid grid-cols-4 gap-3 mb-5">{items.map((f) => <Tile key={f.href} f={f} />)}</div></div>; })}
+            </>
+          );
+        })()}
 
         <HadithCard />
       </div>

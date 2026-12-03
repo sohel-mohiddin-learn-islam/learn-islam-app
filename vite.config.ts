@@ -19,5 +19,14 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist"),
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ["react", "react-dom", "wouter"],
+          firebase: ["firebase/app", "firebase/auth", "firebase/firestore"],
+          motion: ["framer-motion"],
+        },
+      },
+    },
   },
 });

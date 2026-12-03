@@ -101,6 +101,12 @@ service cloud.firestore {
       allow read: if isAdmin();
     }
 
+    // Crash notes from phones (admin reads)
+    match /appErrors/{eid} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.message.size() < 400;
+      allow read, delete: if isAdmin();
+    }
+
     // Tips for creators: the sender writes the tip record after paying; the creator, sender and admin read it
     match /tips/{tid} {
       allow create: if signedIn() && request.resource.data.fromId == request.auth.uid
