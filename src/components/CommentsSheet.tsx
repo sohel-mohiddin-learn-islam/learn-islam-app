@@ -1,3 +1,4 @@
+import { guardSend } from "@/lib/safety";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import { useBackClose } from "@/lib/backButton";
 import { useEffect, useState } from "react";
@@ -57,6 +58,7 @@ export default function CommentsSheet({
     setBusy(true);
     setError("");
     try {
+      guardSend("comment", text, 6, 30000);
       await addDoc(collection(db, "posts", postId, "comments"), {
         userId: user.uid,
         userName: user.displayName || "Learn Islam User",
@@ -68,7 +70,7 @@ export default function CommentsSheet({
       await load();
     } catch (e: any) {
       console.error(e);
-      setError("Could not post your comment.");
+      setError(e?.message?.startsWith("Please") || e?.message?.startsWith("You are") ? e.message : "Could not post your comment.");
     } finally {
       setBusy(false);
     }

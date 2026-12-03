@@ -10,7 +10,7 @@ export default function DuaRequests() {
   const [list, setList] = useState<(DuaReq & { ameened: boolean })[]>([]), [text, setText] = useState(""), [anon, setAnon] = useState(true), [busy, setBusy] = useState(false), [rep, setRep] = useState<ReportTarget | null>(null);
   const load = () => getDuaRequests(user?.uid).then(setList).catch(() => {});
   useEffect(() => { load(); }, [user?.uid]);
-  const post = async () => { if (!user || text.trim().length < 5) return; setBusy(true); await postDuaRequest({ uid: user.uid, name: anon ? "Anonymous" : user.displayName || "User", text: text.trim().slice(0, 300) }).catch(() => {}); setText(""); setBusy(false); load(); };
+  const post = async () => { if (!user || text.trim().length < 5) return; setBusy(true); await postDuaRequest({ uid: user.uid, name: anon ? "Anonymous" : user.displayName || "User", text: text.trim().slice(0, 300) }).then(() => setText("")).catch((e) => alert(e?.message || "Could not post.")); setBusy(false); load(); };
   const ameen = async (r: DuaReq & { ameened: boolean }) => { if (!user) return; setList((l) => l.map((x) => x.id === r.id ? { ...x, ameened: !r.ameened, ameenCount: x.ameenCount + (r.ameened ? -1 : 1) } : x)); try { navigator.vibrate?.(20); } catch { /* */ } await toggleAmeen(r.id, user.uid, !r.ameened).catch(load); };
   return (
     <Shell title="Dua requests">

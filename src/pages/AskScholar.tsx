@@ -20,7 +20,7 @@ export default function AskScholar() {
     if (text.trim().length < 10) return setMsg("Write your question in a little more detail.");
     setBusy(true); setMsg("");
     try { await askQuestion({ askerId: user.uid, askerName: pub ? user.displayName || "User" : "Anonymous", text: text.trim().slice(0, 800), isPublic: pub }); setText(""); setMsg("Your question was sent. You will see the answer here."); load(); }
-    catch { setMsg("Could not send. Try again."); }
+    catch (e: any) { setMsg(e?.message?.startsWith("Please") || e?.message?.startsWith("You are") ? e.message : "Could not send. Try again."); }
     setBusy(false);
   };
   const QA = ({ q, own }: { q: Question; own?: boolean }) => (

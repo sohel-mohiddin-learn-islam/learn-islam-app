@@ -3,7 +3,8 @@ import { db } from "./firebase";
 
 /* ---------- dua requests ---------- */
 export type DuaReq = { id: string; uid: string; name: string; text: string; ameenCount: number; createdAt: number; mine?: boolean };
-export const postDuaRequest = (r: { uid: string; name: string; text: string }) => addDoc(collection(db, "duaRequests"), { ...r, ameenCount: 0, createdAt: Date.now() });
+import { guardSend } from "./safety";
+export const postDuaRequest = (r: { uid: string; name: string; text: string }) => (guardSend("dua", r.text, 3, 60000), addDoc(collection(db, "duaRequests"), { ...r, ameenCount: 0, createdAt: Date.now() }));
 export async function getDuaRequests(me?: string): Promise<(DuaReq & { ameened: boolean })[]> {
   const s = await getDocs(query(collection(db, "duaRequests"), orderBy("createdAt", "desc"), limit(40)));
   const list = s.docs.map((d) => ({ id: d.id, ...(d.data() as any) })) as DuaReq[];

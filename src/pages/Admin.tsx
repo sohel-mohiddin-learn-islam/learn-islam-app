@@ -83,6 +83,9 @@ export default function Admin() {
   const loadSch = () => getScholars().then(setScholars).catch(() => {});
   useEffect(() => { if (isAdmin) loadSch(); }, [isAdmin]);
   const toggleScholar = async (u: U) => { try { if (scholars.some((s) => s.uid === u.uid)) await removeScholar(u.uid); else await addScholar({ uid: u.uid, name: u.name, bio: prompt("Short introduction for " + u.name + " (qualification, field)") || "Scholar", photo: u.photo, addedAt: Date.now() }); loadSch(); } catch (e: any) { setMsg("Could not change: " + (e?.code || "")); } };
+  const [appeals, setAppeals] = useState<any[]>([]);
+  const loadAp = () => getDocs(query(collection(db, "appeals"), where("status", "==", "open"), limit(50))).then((s) => setAppeals(s.docs.map((d) => ({ id: d.id, ...d.data() })))).catch(() => {});
+  useEffect(() => { if (isAdmin) loadAp(); }, [isAdmin]);
   const [evs, setEvs] = useState<EventItem[]>([]);
   const loadEvs = () => pendingEvents().then(setEvs).catch(() => {});
   useEffect(() => { if (isAdmin) loadEvs(); }, [isAdmin]);
@@ -162,6 +165,13 @@ export default function Admin() {
       {msg && <p className="text-sm mb-2 text-primary">{msg}</p>}
       <div className="divide-y divide-border">{results.map((u) => <Row key={u.uid} u={u} />)}</div>
       {q.trim() && !results.length && <p className="text-sm text-foreground/50 py-3">No accounts found. Names match from the first letters.</p>}
+      <h2 className="font-bold mt-8 mb-2">Appeals ({appeals.length})</h2>
+      {appeals.map((p) => (
+        <div key={p.id} className="rounded-2xl border border-border p-3 mb-2 text-sm">
+          <p className="font-semibold">{p.name} <span className="text-xs text-muted-foreground">{p.email}</span></p><p className="mt-1 whitespace-pre-wrap">{p.text}</p>
+          <button onClick={async () => { const reply = prompt("Reply to the user (optional)") || ""; await updateDoc(doc(db, "appeals", p.id), { status: "closed", reply, closedAt: Date.now() }).catch(() => {}); loadAp(); }} className="mt-2 rounded-full bg-primary text-primary-foreground px-4 py-1.5 font-semibold">Mark reviewed</button>
+        </div>
+      ))}
       <h2 className="font-bold mt-8 mb-2">Events waiting ({evs.length})</h2>
       {evs.map((e) => (
         <div key={e.id} className="rounded-2xl border border-border p-3 mb-2 text-sm">

@@ -109,11 +109,13 @@ export async function assertCanMessage(me: string, other: string) {
   }
 }
 
+import { guardSend } from "./safety";
 export type ReplyRef = { id: string; from: string; text: string };
 export type SendExtra = { media: NonNullable<Message["media"]>; once?: boolean; label: string };
 export async function sendMessage(me: string, other: string, text: string, reply?: ReplyRef | null, extra?: SendExtra) {
   const clean = text.trim() || extra?.label || "";
   if (!clean) return;
+  guardSend("chat", clean);
   await assertCanMessage(me, other);
   const id = chatIdFor(me, other);
   const existing: any = (await getDoc(doc(db, "chats", id)).catch(() => null))?.data?.() || {};

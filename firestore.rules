@@ -31,6 +31,13 @@ service cloud.firestore {
       allow read: if signedIn();
     }
 
+    // Appeals against removed content or limits
+    match /appeals/{apid} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'open';
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow update, delete: if isAdmin();
+    }
+
     match /ads/{adId} {
       allow read: if resource.data.status == 'approved' || (signedIn() && resource.data.ownerId == request.auth.uid) || isAdmin();
       allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid

@@ -28,6 +28,7 @@ const Karbala = lazy(() => import("@/pages/Karbala"));
 const About = lazy(() => import("@/pages/About"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 const Contact = lazy(() => import("@/pages/Contact"));
+const Guidelines = lazy(() => import("@/pages/Guidelines"));
 const Terms = lazy(() => import("@/pages/Terms"));
 const Tasbih = lazy(() => import("@/pages/Tasbih"));
 const Qibla = lazy(() => import("@/pages/Qibla"));
@@ -143,6 +144,7 @@ function Router() {
           <Route path="/karbala" component={Karbala}/>
           <Route path="/about" component={About}/>
           <Route path="/contact" component={Contact}/>
+          <Route path="/guidelines" component={Guidelines}/>
           <Route path="/terms" component={Terms}/>
           <Route path="/tasbih" component={Tasbih}/>
           <Route path="/deeds" component={Deeds}/>

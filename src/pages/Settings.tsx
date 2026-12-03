@@ -530,6 +530,7 @@ export default function Settings() {
             </Section>
             <Section title="More info and support">
               <Row icon="🛟" label="Help" onClick={() => setLocation("/contact")} />
+              <Row icon="📜" label="Community guidelines and appeals" onClick={() => setLocation("/guidelines")} />
               <Row icon="🛡" label="Privacy Center" onClick={() => setLocation("/terms")} />
               <Row icon="ℹ️" label="About" onClick={() => setLocation("/about")} />
             </Section>

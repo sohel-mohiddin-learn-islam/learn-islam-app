@@ -89,9 +89,11 @@ export function watchGroupMessages(gid: string, cb: (m: Message[]) => void): Uns
   );
 }
 
+import { guardSend } from "./safety";
 export async function sendGroupMessage(me: string, g: Group, text: string, reply?: { id: string; from: string; text: string } | null, extra?: { media: NonNullable<Message["media"]>; label: string }) {
   const clean = text.trim() || extra?.label || "";
   if (!clean) return;
+  guardSend("group", clean);
   await addDoc(collection(db, "groups", g.id, "messages"), {
     from: me,
     text: clean.slice(0, 2000),
