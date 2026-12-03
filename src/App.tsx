@@ -31,6 +31,7 @@ const Contact = lazy(() => import("@/pages/Contact"));
 const Guidelines = lazy(() => import("@/pages/Guidelines"));
 const AdminScholars = lazy(() => import("@/pages/AdminScholars"));
 const ScholarInvitation = lazy(() => import("@/pages/ScholarInvitation"));
+const LivePlayer = lazy(() => import("@/pages/LivePlayer"));
 const Terms = lazy(() => import("@/pages/Terms"));
 const Tasbih = lazy(() => import("@/pages/Tasbih"));
 const Qibla = lazy(() => import("@/pages/Qibla"));
@@ -173,6 +174,7 @@ function Router() {
           <Route path="/names" component={Names}/>
           <Route path="/inheritance" component={Inheritance}/>
           <Route path="/events" component={Events}/>
+          <Route path="/live/:id" component={LivePlayer}/>
           <Route path="/scholars" component={Scholars}/>
           <Route path="/invites" component={Invites}/>
           <Route path="/challenge" component={ChallengePage}/>

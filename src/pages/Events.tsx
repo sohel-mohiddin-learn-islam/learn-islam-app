@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "wouter";
 import Shell, { Btn, Card, Hero, inputCls } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocal } from "@/lib/local";
@@ -7,7 +8,7 @@ import { answerInSession, askInSession, createEvent, deleteEvent, deleteQA, getQ
 
 const fmt = (t: number) => new Date(t).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 /** Questions from the audience, each with the host's answer shown clearly underneath. */
-function QABox({ e, past }: { e: EventItem; past: boolean }) {
+export function QABox({ e, past }: { e: EventItem; past: boolean }) {
   const { user } = useAuth();
   const [list, setList] = useState<QA[] | null>(null), [text, setText] = useState(""), [ans, setAns] = useState<Record<string, string>>({}), [err, setErr] = useState("");
   const load = () => getQA(e.id).then(setList).catch(() => setList([]));
@@ -34,6 +35,7 @@ const hashId = (s: string) => 9600 + (s.split("").reduce((a, c) => (a * 31 + c.c
 /** Live online sessions and masjid events. New ones are checked by the admin before they show. */
 export default function Events() {
   const { user } = useAuth();
+  const [, go] = useLocation();
   const [list, setList] = useState<EventItem[] | null>(null), [mine, setMine] = useState<EventItem[]>([]), [scholar, setScholar] = useState(false);
   const [past, setPast] = useState<EventItem[] | null>(null), [tab, setTab] = useState<"live" | "soon" | "past" | "add">("soon"), [rem, setRem] = useLocal<string[]>("li_event_rem", []), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
   const [f, setF] = useState({ kind: "masjid" as "live" | "masjid", title: "", desc: "", date: "", time: "", mins: "90", place: "", link: "" });
@@ -51,18 +53,19 @@ export default function Events() {
     if (!user) return setMsg("Please sign in.");
     const start = new Date(`${f.date}T${f.time || "00:00"}`).getTime();
     if (f.title.trim().length < 4 || !f.date || !start || start < Date.now() - 3600000) return setMsg("Add a title and a future date and time.");
-    if (f.kind === "live" && !/^https:\/\//i.test(f.link.trim())) return setMsg("A live session needs a link that starts with https://");
+    if (f.kind === "live" && f.link.trim() && !/^https:\/\//i.test(f.link.trim())) return setMsg("The link must start with https://");
     if (f.kind === "masjid" && f.place.trim().length < 3) return setMsg("Add the masjid name or address.");
     setBusy(true); setMsg("");
     try { await createEvent({ kind: f.kind, title: f.title.trim().slice(0, 100), desc: f.desc.trim().slice(0, 400), startAt: start, endAt: start + Math.max(15, parseInt(f.mins) || 90) * 60000, place: f.place.trim().slice(0, 120), link: f.link.trim().slice(0, 300), hostId: user.uid, hostName: user.displayName || "Host", status: scholar ? "approved" : "pending" }); setMsg(scholar ? "Published." : "Sent. It appears after the admin checks it."); setF({ ...f, title: "", desc: "", place: "", link: "" }); load(); setTab("soon"); }
     catch { setMsg("Could not save. Try again."); }
     setBusy(false);
   };
-  const Item = ({ e, own, old }: { e: EventItem; own?: boolean; old?: boolean }) => { const live = e.startAt <= now && now <= e.endAt; return (
+  const Item = ({ e, own, old }: { e: EventItem; own?: boolean; old?: boolean }) => { const live = (e.startAt <= now && now <= e.endAt) || (!!e.liveNow && now < e.endAt + 3 * 3600000); return (
     <Card className={live ? "border-emerald-400/60" : ""}>
       <div className="flex items-start gap-2"><span className="text-2xl">{e.kind === "live" ? "🎙️" : "🕌"}</span><div className="flex-1 min-w-0"><p className="font-bold">{e.title}</p><p className="text-xs text-white/55">{fmt(e.startAt)} · by {e.hostName}</p></div>{live && <span className="rounded-full bg-emerald-400 text-black text-xs font-bold px-2 py-0.5">LIVE</span>}{own && <span className="text-xs text-white/45">{e.status}</span>}</div>
       {e.place && <p className="text-sm mt-2">📍 {e.place}</p>}{e.desc && <p className="text-sm text-white/75 mt-1 whitespace-pre-wrap">{e.desc}</p>}
       <div className="flex gap-2 mt-3 flex-wrap">
+        {e.kind === "live" && !old && now >= e.startAt - 30 * 60000 && <button onClick={() => go(`/live/${e.id}`)} className="rounded-full px-4 py-1.5 text-sm font-bold text-white bg-red-500">{user?.uid === e.hostId ? "🔴 Go live" : live || e.liveNow ? "▶ Watch live in the app" : "Open live room"}</button>}
         {e.link && !old && <a href={e.link} target="_blank" rel="noreferrer" className="rounded-full px-4 py-1.5 text-sm font-bold text-black" style={{ background: "linear-gradient(90deg,#34d399,#a3e635)" }}>{live ? "Join now" : "Open link"}</a>}
         {e.place && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.place)}`} target="_blank" rel="noreferrer" className="rounded-full bg-white/10 px-4 py-1.5 text-sm">Map</a>}
         {!own && e.endAt > now && <button onClick={() => remind(e)} className={`rounded-full px-4 py-1.5 text-sm ${rem.includes(e.id) ? "bg-emerald-400 text-black font-semibold" : "bg-white/10"}`}>{rem.includes(e.id) ? "🔔 On" : "🔕 Remind me"}</button>}
@@ -74,7 +77,7 @@ export default function Events() {
     </Card>); };
   return (
     <Shell title="Events and live sessions">
-      <Hero><p className="text-2xl font-bold">What is on near you</p><p className="text-sm text-white/70 mt-1">Masjid programmes, lectures and live online sessions. Live sessions open the host's own link (Zoom, Meet, YouTube and so on).</p></Hero>
+      <Hero><p className="text-2xl font-bold">What is on near you</p><p className="text-sm text-white/70 mt-1">Masjid programmes, lectures and live online sessions. Scholars can go live right inside the app. You can watch and ask questions here.</p></Hero>
       <div className="flex gap-2 mb-3">{([["live", "🔴 Live now"], ["soon", "Upcoming"], ["past", "Past"], ["add", "+ Add"]] as const).map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-full py-2 text-xs ${tab === k ? "bg-white text-black font-semibold" : "bg-white/10"}`}>{l}</button>)}</div>
       {msg && <p className="rounded-xl bg-white/10 text-sm px-3 py-2 mb-3">{msg}</p>}
       {tab === "live" && <>{list === null && <p className="text-white/60">Loading…</p>}{list && list.filter((e) => e.startAt <= now).length === 0 && <p className="text-white/60 text-center py-6">Nothing is live right now. See Upcoming.</p>}{list?.filter((e) => e.startAt <= now).map((e) => <Item key={e.id} e={e} />)}</>}
@@ -86,7 +89,7 @@ export default function Events() {
         <div className="space-y-2"><input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Title (e.g. Friday night lecture)" className={inputCls} /><textarea value={f.desc} onChange={(e) => setF({ ...f, desc: e.target.value })} rows={3} placeholder="Details (speaker, topic, language…)" className={inputCls} />
           <div className="flex gap-2"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inputCls} /><input type="time" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} className={inputCls} /></div>
           <input value={f.mins} inputMode="numeric" onChange={(e) => setF({ ...f, mins: e.target.value.replace(/\D/g, "") })} placeholder="Length in minutes" className={inputCls} />
-          {f.kind === "masjid" ? <input value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} placeholder="Masjid name and address" className={inputCls} /> : <input value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} placeholder="Join link (https://…)" className={inputCls} />}
+          {f.kind === "masjid" ? <input value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} placeholder="Masjid name and address" className={inputCls} /> : <input value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} placeholder="Optional: your own Zoom/Meet link. Leave empty to stream inside the app" className={inputCls} />}
           <Btn disabled={busy} onClick={submit} className="w-full">{busy ? "Sending…" : scholar ? "Publish" : "Send for approval"}</Btn></div></Card>}
     </Shell>
   );

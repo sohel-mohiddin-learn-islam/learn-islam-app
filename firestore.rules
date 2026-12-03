@@ -34,9 +34,9 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.status == 'approved' || resource.data.hostId == request.auth.uid || isAdmin());
       allow create: if signedIn() && request.resource.data.hostId == request.auth.uid
                     && (request.resource.data.status == 'pending' || (request.resource.data.status == 'approved' && isScholar()));
-      // the host may only add a recording link to their own session
+      // the host may only add a recording link or switch the live flag on their own session
       allow update: if isAdmin() || (signedIn() && resource.data.hostId == request.auth.uid
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recordingUrl']));
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recordingUrl', 'liveNow']));
       allow delete: if isAdmin() || (signedIn() && resource.data.hostId == request.auth.uid);
 
       // Questions from the audience; the host (scholar) writes a clear answer under each one

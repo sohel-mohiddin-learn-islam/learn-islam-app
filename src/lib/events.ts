@@ -3,7 +3,7 @@ import { db } from "./firebase";
 import { guardSend } from "./safety";
 
 /* ---------- events: live online sessions and masjid events ---------- */
-export type EventItem = { id: string; kind: "live" | "masjid"; title: string; desc: string; startAt: number; endAt: number; place: string; link: string; hostId: string; hostName: string; status: "pending" | "approved"; createdAt: number; recordingUrl?: string };
+export type EventItem = { id: string; kind: "live" | "masjid"; title: string; desc: string; startAt: number; endAt: number; place: string; link: string; hostId: string; hostName: string; status: "pending" | "approved"; createdAt: number; recordingUrl?: string; liveNow?: boolean };
 const mapE = (s: any) => s.docs.map((d: any) => ({ id: d.id, ...d.data() })) as EventItem[];
 async function approvedAll(): Promise<EventItem[]> { return mapE(await getDocs(query(collection(db, "events"), where("status", "==", "approved"), limit(300)))); }
 /** Not yet finished (includes live now). Filtered here so no special index is needed. */
@@ -63,3 +63,6 @@ export async function acceptInvite(inv: ScholarInvite, bio: string) {
 export const declineInvite = (uid: string) => updateDoc(doc(db, "scholarInvites", uid), { status: "declined" });
 export const updateScholarBio = (uid: string, bio: string) => updateDoc(doc(db, "scholars", uid), { bio: bio.trim().slice(0, 200) || "Scholar" });
 export async function resignScholar(uid: string) { await deleteDoc(doc(db, "scholars", uid)); await updateDoc(doc(db, "scholarInvites", uid), { status: "declined" }); }
+
+export async function getEvent(id: string): Promise<EventItem | null> { const d = await getDoc(doc(db, "events", id)); return d.exists() ? ({ id: d.id, ...d.data() } as EventItem) : null; }
+export const setLiveNow = (id: string, on: boolean) => updateDoc(doc(db, "events", id), { liveNow: on });

@@ -236,6 +236,35 @@ async function turn(req, env) {
   return json(await r.json());
 }
 
+// ---- Live streaming (LiveKit Cloud): hands out a short-lived join token ----
+// Secrets/vars: LIVEKIT_URL (wss://...), LIVEKIT_API_KEY, LIVEKIT_API_SECRET
+async function liveToken(req, env) {
+  const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+  let claims;
+  try { claims = await verifyIdToken(auth, env); } catch { return json({ error: "Please sign in." }, 401); }
+  const uid = claims.user_id;
+  if (limited(`lt:${uid}`, 30, 60_000)) return json({ error: "Too many requests." }, 429);
+  if (!env.LIVEKIT_URL || !env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET) return json({ error: "Live streaming is not set up yet." }, 503);
+  const { eventId, publish } = await req.json();
+  if (!/^[A-Za-z0-9]{10,40}$/.test(String(eventId))) return json({ error: "Bad session." }, 400);
+  const sa = JSON.parse(env.FCM_SERVICE_ACCOUNT);
+  const at = await accessToken(sa);
+  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT(env)}/databases/default/documents/events/${eventId}`, { headers: { Authorization: `Bearer ${at}` } });
+  if (!r.ok) return json({ error: "Session not found." }, 404);
+  const f = (await r.json()).fields || {};
+  const hostId = f.hostId?.stringValue, status = f.status?.stringValue, kind = f.kind?.stringValue;
+  if (status !== "approved" || kind !== "live") return json({ error: "This session is not open for streaming." }, 403);
+  const isHost = hostId === uid;
+  if (publish && !isHost) return json({ error: "Only the host can broadcast." }, 403);
+  const now = Math.floor(Date.now() / 1000);
+  const enc = (o) => btoa(JSON.stringify(o)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  const unsigned = `${enc({ alg: "HS256", typ: "JWT" })}.${enc({ iss: env.LIVEKIT_API_KEY, sub: uid, name: claims.name || "User", nbf: now - 10, exp: now + 6 * 3600, video: { room: eventId, roomJoin: true, canPublish: !!publish, canSubscribe: true, canPublishData: !!publish } })}`;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.LIVEKIT_API_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(unsigned)));
+  const token = `${unsigned}.${btoa(String.fromCharCode(...sig)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_")}`;
+  return json({ token, url: env.LIVEKIT_URL, host: isHost });
+}
+
 // ---- FCM push ----
 async function accessToken(sa) {
   const now = Math.floor(Date.now() / 1000);
@@ -328,6 +357,7 @@ export default {
       if (path === "/pay/refund") return await payRefund(req, env);
       if (path === "/verify/grant") return await verifyGrant(req, env);
       if (path === "/turn") return await turn(req, env);
+      if (path === "/live/token") return await liveToken(req, env);
       if (path === "/push") return await push(req, env);
       if (path === "/stt") return await stt(req, env);
       if (path === "/tts") return await tts(req, env);
