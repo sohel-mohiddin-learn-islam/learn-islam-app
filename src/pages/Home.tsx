@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { BookOpen, BookText, Heart, Scroll, Hand, Star, Users, Calendar, Compass, Hash, MessageCircle, Flame, Info, ListChecks, Brain, Trophy, Calculator, BookMarked, Moon, CalendarClock, RotateCcw, Languages, Lightbulb, Baby, MessageSquareQuote, MapPin, HandHeart, UsersRound } from "lucide-react";
+import { BookOpen, BookText, Heart, Scroll, Hand, Star, Users, Calendar, Compass, Hash, MessageCircle, Flame, Info, ListChecks, Brain, Trophy, Calculator, BookMarked, Moon, CalendarClock, RotateCcw, Languages, Lightbulb, Baby, MessageSquareQuote, MapPin, HandHeart, UsersRound, CheckCheck, Sprout, Sunrise, Landmark, Tags, Scale } from "lucide-react";
 import { Link } from "wouter";
 import { tr, useUi } from "@/lib/i18n";
 import { registerPlugin } from "@capacitor/core";
@@ -35,6 +35,12 @@ const features = [
   { href: "/dua-requests", icon: Hand, label: "Dua Requests", color: "bg-emerald-700", cat: "Community" },
   { href: "/circles", icon: UsersRound, label: "Study Circles", color: "bg-emerald-800", cat: "Community" },
   { href: "/charity", icon: HandHeart, label: "Charity", color: "bg-emerald-700", cat: "Community" },
+  { href: "/prayer-tracker", icon: CheckCheck, label: "Prayer Tracker", color: "bg-emerald-700", cat: "Worship" },
+  { href: "/fasting", icon: Sprout, label: "Sunnah Fasting", color: "bg-emerald-800", cat: "Worship" },
+  { href: "/adhkar", icon: Sunrise, label: "Daily Adhkar", color: "bg-emerald-700", cat: "Worship" },
+  { href: "/hajj", icon: Landmark, label: "Hajj & Umrah", color: "bg-emerald-800", cat: "Learn" },
+  { href: "/names", icon: Tags, label: "Islamic Names", color: "bg-emerald-700", cat: "Tools" },
+  { href: "/inheritance", icon: Scale, label: "Inheritance", color: "bg-emerald-800", cat: "Tools" },
   { href: "/calendar", icon: Calendar, label: "Calendar", color: "bg-emerald-800", cat: "Tools" },
   { href: "/asmaul-husna", icon: Star, label: "99 Names", color: "bg-emerald-700", cat: "Learn" },
   { href: "/karbala", icon: Flame, label: "Karbala", color: "bg-emerald-800", cat: "Learn" },

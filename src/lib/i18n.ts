@@ -7,6 +7,12 @@ export const UI_LANGS: { id: UiLang; label: string }[] = [
 const KEY = "li_ui_lang";
 const DICT: Record<string, Record<string, string>> = {
  "hi": {
+ "Prayer Tracker": "नमाज़ ट्रैकर",
+ "Sunnah Fasting": "सुन्नत रोज़े",
+ "Daily Adhkar": "रोज़ के अज़कार",
+ "Hajj & Umrah": "हज और उमरा",
+ "Islamic Names": "इस्लामी नाम",
+ "Inheritance": "विरासत (फ़राइज़)",
   "Prophet Stories": "पैग़म्बरों की कहानियाँ",
   "Qur'an": "क़ुरआन",
   "Hadith": "हदीस",
@@ -40,6 +46,12 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "और"
  },
  "te": {
+ "Prayer Tracker": "నమాజ్ ట్రాకర్",
+ "Sunnah Fasting": "సున్నత్ ఉపవాసాలు",
+ "Daily Adhkar": "రోజువారీ అజ్కార్",
+ "Hajj & Umrah": "హజ్ & ఉమ్రా",
+ "Islamic Names": "ఇస్లామీయ పేర్లు",
+ "Inheritance": "వారసత్వం (ఫరాయిజ్)",
   "Prophet Stories": "ప్రవక్తల కథలు",
   "Qur'an": "ఖురాన్",
   "Hadith": "హదీస్",
@@ -73,6 +85,12 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "మరిన్ని"
  },
  "ur": {
+ "Prayer Tracker": "نماز ٹریکر",
+ "Sunnah Fasting": "سنت روزے",
+ "Daily Adhkar": "روزانہ اذکار",
+ "Hajj & Umrah": "حج اور عمرہ",
+ "Islamic Names": "اسلامی نام",
+ "Inheritance": "وراثت (فرائض)",
   "Prophet Stories": "انبیاء کے قصے",
   "Qur'an": "قرآن",
   "Hadith": "حدیث",
@@ -106,6 +124,12 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "مزید"
  },
  "ar": {
+ "Prayer Tracker": "متتبع الصلاة",
+ "Sunnah Fasting": "صيام السنة",
+ "Daily Adhkar": "الأذكار اليومية",
+ "Hajj & Umrah": "الحج والعمرة",
+ "Islamic Names": "أسماء إسلامية",
+ "Inheritance": "المواريث",
   "Prophet Stories": "قصص الأنبياء",
   "Qur'an": "القرآن",
   "Hadith": "الحديث",
