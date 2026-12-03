@@ -49,3 +49,17 @@ export async function useInviteCode(me: string, code: string): Promise<"ok" | "n
   await setDoc(doc(db, "invites", me), { inviterId, inviteeId: me, at: Date.now() });
   return "ok";
 }
+
+/* ---------- scholar invitations (sent by the admin; only invited people see the Settings section) ---------- */
+export type ScholarInvite = { uid: string; name: string; photo: string | null; status: "invited" | "accepted" | "declined"; invitedAt: number };
+export const inviteScholar = (u: { uid: string; name: string; photo: string | null }) => setDoc(doc(db, "scholarInvites", u.uid), { uid: u.uid, name: u.name, photo: u.photo || null, status: "invited", invitedAt: Date.now() });
+export async function getMyInvite(uid: string): Promise<ScholarInvite | null> { try { const d = await getDoc(doc(db, "scholarInvites", uid)); return d.exists() ? (d.data() as ScholarInvite) : null; } catch { return null; } }
+export async function allInvites(): Promise<ScholarInvite[]> { return (await getDocs(query(collection(db, "scholarInvites"), limit(200)))).docs.map((d) => d.data() as ScholarInvite).sort((a, b) => b.invitedAt - a.invitedAt); }
+export async function cancelInvite(uid: string) { await deleteDoc(doc(db, "scholarInvites", uid)); await deleteDoc(doc(db, "scholars", uid)).catch(() => {}); }
+export async function acceptInvite(inv: ScholarInvite, bio: string) {
+  await setDoc(doc(db, "scholars", inv.uid), { uid: inv.uid, name: inv.name, bio: bio.trim().slice(0, 200) || "Scholar", photo: inv.photo || null, addedAt: Date.now() });
+  await updateDoc(doc(db, "scholarInvites", inv.uid), { status: "accepted" });
+}
+export const declineInvite = (uid: string) => updateDoc(doc(db, "scholarInvites", uid), { status: "declined" });
+export const updateScholarBio = (uid: string, bio: string) => updateDoc(doc(db, "scholars", uid), { bio: bio.trim().slice(0, 200) || "Scholar" });
+export async function resignScholar(uid: string) { await deleteDoc(doc(db, "scholars", uid)); await updateDoc(doc(db, "scholarInvites", uid), { status: "declined" }); }

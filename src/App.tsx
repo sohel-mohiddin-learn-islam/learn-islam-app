@@ -29,6 +29,8 @@ const About = lazy(() => import("@/pages/About"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 const Contact = lazy(() => import("@/pages/Contact"));
 const Guidelines = lazy(() => import("@/pages/Guidelines"));
+const AdminScholars = lazy(() => import("@/pages/AdminScholars"));
+const ScholarInvitation = lazy(() => import("@/pages/ScholarInvitation"));
 const Terms = lazy(() => import("@/pages/Terms"));
 const Tasbih = lazy(() => import("@/pages/Tasbih"));
 const Qibla = lazy(() => import("@/pages/Qibla"));
@@ -200,6 +202,8 @@ function Router() {
           <Route path="/ai-tutor" component={AITutor}/>
           <Route path="/games" component={Games}/>
           <Route path="/admin" component={Admin}/>
+          <Route path="/admin-scholars" component={AdminScholars}/>
+          <Route path="/scholar-invitation" component={ScholarInvitation}/>
           <Route path="/submit-naat" component={SubmitNaat}/>
           <Route path="/naat-terms" component={NaatTerms}/>
           <Route component={NotFound}/>

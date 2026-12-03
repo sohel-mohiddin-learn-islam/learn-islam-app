@@ -14,6 +14,19 @@ service cloud.firestore {
     match /scholars/{suid} {
       allow read: if signedIn();
       allow write: if isAdmin();
+      // an invited person can join with their own record; scholars can edit their own introduction or step down
+      allow create: if signedIn() && request.auth.uid == suid && get(/databases/$(database)/documents/scholarInvites/$(suid)).data.status == 'invited';
+      allow update: if signedIn() && request.auth.uid == suid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bio']);
+      allow delete: if signedIn() && request.auth.uid == suid;
+    }
+
+    // Scholar invitations: sent by the admin; only the invited person can read and answer theirs
+    match /scholarInvites/{iuid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == iuid);
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == iuid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+                    && request.resource.data.status in ['accepted', 'declined']);
     }
 
     // Events: masjid programmes and live online sessions (the admin approves; scholars publish directly)

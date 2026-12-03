@@ -180,7 +180,8 @@ export default function Admin() {
           <div className="flex gap-2 mt-2"><button onClick={async () => { await approveEvent(e.id).catch(() => {}); loadEvs(); }} className="rounded-full bg-primary text-primary-foreground px-4 py-1.5 font-semibold">Approve</button><button onClick={async () => { await deleteEvent(e.id).catch(() => {}); loadEvs(); }} className="rounded-full bg-muted px-4 py-1.5">Reject</button></div>
         </div>
       ))}
-      <h2 className="font-bold mt-8 mb-2">Scholars ({scholars.length})</h2>
+      <button onClick={() => setLocation("/admin-scholars")} className="w-full rounded-2xl bg-primary text-primary-foreground py-3 font-bold mt-8">🎓 Invite scholars</button>
+      <h2 className="font-bold mt-4 mb-2">Scholars ({scholars.length})</h2>
       <p className="text-xs text-muted-foreground mb-1">To add one, search the person's name at the top and tap “🎓 Scholar”.</p>
       {scholars.map((s) => <div key={s.uid} className="flex items-center gap-2 py-1.5 border-b border-border text-sm"><span className="flex-1 truncate">{s.name} · {s.bio}</span><button onClick={async () => { await removeScholar(s.uid).catch(() => {}); loadSch(); }} className="text-xs underline">remove</button></div>)}
 
