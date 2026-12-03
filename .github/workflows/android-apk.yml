@@ -9,6 +9,7 @@ on:
       - "android/**"
       - "package.json"
       - "capacitor.config.json"
+      - "worker-url.txt"
       - ".github/workflows/android-apk.yml"
 
 permissions:
