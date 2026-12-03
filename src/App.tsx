@@ -76,6 +76,9 @@ const Adhkar = lazy(() => import("@/pages/Adhkar"));
 const Hajj = lazy(() => import("@/pages/Hajj"));
 const Names = lazy(() => import("@/pages/Names"));
 const Inheritance = lazy(() => import("@/pages/Inheritance"));
+const Events = lazy(() => import("@/pages/Events"));
+const Scholars = lazy(() => import("@/pages/Scholars"));
+const Invites = lazy(() => import("@/pages/Invites"));
 const Memorize = lazy(() => import("@/pages/Memorize"));
 const Deeds = lazy(() => import("@/pages/Deeds"));
 const SubmitNaat = lazy(() => import("@/pages/SubmitNaat"));
@@ -165,6 +168,9 @@ function Router() {
           <Route path="/hajj" component={Hajj}/>
           <Route path="/names" component={Names}/>
           <Route path="/inheritance" component={Inheritance}/>
+          <Route path="/events" component={Events}/>
+          <Route path="/scholars" component={Scholars}/>
+          <Route path="/invites" component={Invites}/>
           <Route path="/challenge" component={ChallengePage}/>
           <Route path="/earnings" component={Earnings}/>
           <Route path="/qibla" component={Qibla}/>

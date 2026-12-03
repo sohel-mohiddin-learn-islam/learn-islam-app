@@ -7,6 +7,9 @@ export const UI_LANGS: { id: UiLang; label: string }[] = [
 const KEY = "li_ui_lang";
 const DICT: Record<string, Record<string, string>> = {
  "hi": {
+ "Events & Live": "कार्यक्रम और लाइव",
+ "Our Scholars": "हमारे उलमा",
+ "Invite Friends": "दोस्तों को बुलाएँ",
  "Prayer Tracker": "नमाज़ ट्रैकर",
  "Sunnah Fasting": "सुन्नत रोज़े",
  "Daily Adhkar": "रोज़ के अज़कार",
@@ -46,6 +49,9 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "और"
  },
  "te": {
+ "Events & Live": "కార్యక్రమాలు & లైవ్",
+ "Our Scholars": "మా ఉలమా",
+ "Invite Friends": "స్నేహితులను ఆహ్వానించండి",
  "Prayer Tracker": "నమాజ్ ట్రాకర్",
  "Sunnah Fasting": "సున్నత్ ఉపవాసాలు",
  "Daily Adhkar": "రోజువారీ అజ్కార్",
@@ -85,6 +91,9 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "మరిన్ని"
  },
  "ur": {
+ "Events & Live": "پروگرام اور لائیو",
+ "Our Scholars": "ہمارے علماء",
+ "Invite Friends": "دوستوں کو مدعو کریں",
  "Prayer Tracker": "نماز ٹریکر",
  "Sunnah Fasting": "سنت روزے",
  "Daily Adhkar": "روزانہ اذکار",
@@ -124,6 +133,9 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "مزید"
  },
  "ar": {
+ "Events & Live": "الفعاليات والبث",
+ "Our Scholars": "علماؤنا",
+ "Invite Friends": "ادعُ أصدقاءك",
  "Prayer Tracker": "متتبع الصلاة",
  "Sunnah Fasting": "صيام السنة",
  "Daily Adhkar": "الأذكار اليومية",

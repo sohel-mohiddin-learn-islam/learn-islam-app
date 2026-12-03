@@ -2,13 +2,17 @@ import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import Shell, { Btn, Card, Hero, inputCls } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
-import { askQuestion, deleteQuestion, myQuestions, publicAnswers, type Question } from "@/lib/scholar";
+import { answerQuestion, askQuestion, deleteQuestion, myQuestions, openQuestions, publicAnswers, type Question } from "@/lib/scholar";
+import { isScholar } from "@/lib/events";
 
 /** Send a question to be answered by a scholar. Public answers help everyone. */
 export default function AskScholar() {
   const { user } = useAuth();
   const [text, setText] = useState(""), [pub, setPub] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
   const [mine, setMine] = useState<Question[]>([]), [feed, setFeed] = useState<Question[]>([]);
+  const [sch, setSch] = useState(false), [open, setOpen] = useState<Question[]>([]), [ans, setAns] = useState<Record<string, string>>({});
+  useEffect(() => { if (user) isScholar(user.uid).then((v) => { setSch(v); if (v) openQuestions().then(setOpen).catch(() => {}); }); }, [user?.uid]);
+  const reply = async (q: Question) => { const a = (ans[q.id] || "").trim(); if (a.length < 3 || !user) return; await answerQuestion(q.id, a, (user.displayName || "Scholar") + " (scholar)").catch(() => {}); openQuestions().then(setOpen).catch(() => {}); load(); };
   const load = () => { if (user) myQuestions(user.uid).then(setMine).catch(() => {}); publicAnswers().then(setFeed).catch(() => {}); };
   useEffect(load, [user?.uid]);
   const send = async () => {
@@ -30,6 +34,7 @@ export default function AskScholar() {
         <label className="flex items-center gap-2 mt-2 text-sm"><input type="checkbox" checked={pub} onChange={(e) => setPub(e.target.checked)} /> Share the question and answer publicly with my name</label>
         <p className="text-xs text-white/45 mt-1">Otherwise only you see the answer, and your name stays hidden from others.</p>
         <Btn disabled={busy} onClick={send} className="w-full mt-3">{busy ? "Sending…" : "Send question"}</Btn>{msg && <p className="text-sm text-white/75 mt-2">{msg}</p>}</Card>
+      {sch && <><p className="text-xs uppercase tracking-wider text-emerald-300 font-semibold mb-2 px-1">🎓 Questions waiting for you ({open.length})</p>{open.filter((q) => q.askerId !== user?.uid).map((q) => <Card key={q.id}><p className="font-semibold">{q.text}</p><textarea value={ans[q.id] || ""} onChange={(e) => setAns({ ...ans, [q.id]: e.target.value })} rows={3} placeholder="Write your answer with references…" className={inputCls + " mt-2"} /><Btn onClick={() => reply(q)} className="mt-2">Send answer</Btn></Card>)}</>}
       {mine.length > 0 && <><p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 px-1">My questions</p>{mine.map((q) => <QA key={q.id} q={q} own />)}</>}
       {feed.length > 0 && <><p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-4 px-1">Answered for everyone</p>{feed.map((q) => <QA key={q.id} q={q} />)}</>}
     </Shell>

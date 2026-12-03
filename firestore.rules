@@ -8,6 +8,29 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn() && request.auth.token.email == 'sohelsk9032899952@gmail.com' && request.auth.token.email_verified == true;
     }
+    function isScholar() { return signedIn() && exists(/databases/$(database)/documents/scholars/$(request.auth.uid)); }
+
+    // Scholars chosen by the admin
+    match /scholars/{suid} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // Events: masjid programmes and live online sessions (the admin approves; scholars publish directly)
+    match /events/{evid} {
+      allow read: if signedIn() && (resource.data.status == 'approved' || resource.data.hostId == request.auth.uid || isAdmin());
+      allow create: if signedIn() && request.resource.data.hostId == request.auth.uid
+                    && (request.resource.data.status == 'pending' || (request.resource.data.status == 'approved' && isScholar()));
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (signedIn() && resource.data.hostId == request.auth.uid);
+    }
+
+    // Invites: a person can record one inviter for themselves; the inviter reads the count
+    match /invites/{inv} {
+      allow create: if signedIn() && inv == request.auth.uid && request.resource.data.inviteeId == request.auth.uid && request.resource.data.inviterId != request.auth.uid;
+      allow read: if signedIn();
+    }
+
     match /ads/{adId} {
       allow read: if resource.data.status == 'approved' || (signedIn() && resource.data.ownerId == request.auth.uid) || isAdmin();
       allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid
@@ -42,8 +65,8 @@ service cloud.firestore {
     // Questions for scholars: the asker writes and can delete; answers by the admin; public answered ones are readable by everyone signed in
     match /questions/{qid} {
       allow create: if signedIn() && request.resource.data.askerId == request.auth.uid && request.resource.data.status == "open";
-      allow read: if signedIn() && (resource.data.askerId == request.auth.uid || isAdmin() || (resource.data.isPublic == true && resource.data.status == "answered"));
-      allow update: if isAdmin();
+      allow read: if signedIn() && (resource.data.askerId == request.auth.uid || isAdmin() || isScholar() || (resource.data.isPublic == true && resource.data.status == "answered"));
+      allow update: if isAdmin() || (isScholar() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer', 'answeredBy', 'status', 'answeredAt']));
       allow delete: if isAdmin() || (signedIn() && resource.data.askerId == request.auth.uid);
     }
 

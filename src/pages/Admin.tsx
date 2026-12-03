@@ -12,6 +12,7 @@ import { getAllPayouts, setPayoutStatus, type Payout } from "@/lib/tips";
 import { answerQuestion, openQuestions, type Question } from "@/lib/scholar";
 import { closeCampaign, createCampaign, donationsFor, getCampaigns, recalcRaised, type Campaign, type Donation } from "@/lib/community";
 import { clearErrors, getErrors, type AppError } from "@/lib/errors";
+import { addScholar, approveEvent, deleteEvent, getScholars, pendingEvents, removeScholar, type EventItem, type Scholar } from "@/lib/events";
 import VerifiedBadge, { markVerified } from "@/components/VerifiedBadge";
 
 type U = { uid: string; name: string; photo: string | null; verified: boolean };
@@ -78,6 +79,13 @@ export default function Admin() {
   const [errs, setErrs] = useState<AppError[]>([]);
   const loadErrs = () => getErrors().then(setErrs).catch(() => {});
   useEffect(() => { if (isAdmin) loadErrs(); }, [isAdmin]);
+  const [scholars, setScholars] = useState<Scholar[]>([]);
+  const loadSch = () => getScholars().then(setScholars).catch(() => {});
+  useEffect(() => { if (isAdmin) loadSch(); }, [isAdmin]);
+  const toggleScholar = async (u: U) => { try { if (scholars.some((s) => s.uid === u.uid)) await removeScholar(u.uid); else await addScholar({ uid: u.uid, name: u.name, bio: prompt("Short introduction for " + u.name + " (qualification, field)") || "Scholar", photo: u.photo, addedAt: Date.now() }); loadSch(); } catch (e: any) { setMsg("Could not change: " + (e?.code || "")); } };
+  const [evs, setEvs] = useState<EventItem[]>([]);
+  const loadEvs = () => pendingEvents().then(setEvs).catch(() => {});
+  useEffect(() => { if (isAdmin) loadEvs(); }, [isAdmin]);
   const loadReqs = () => getAllNaatRequests().then(setReqs).catch(() => {});
   useEffect(() => { if (isAdmin) loadReqs(); }, [isAdmin]);
   const approveReq = async (r: NaatRequest) => { try { await approveNaatRequest(r); setMsg(`Approved “${r.title}”. It is now in the library.`); } catch (e: any) { setMsg("Could not approve: " + (e?.code || e?.message || "")); } loadReqs(); };
@@ -140,6 +148,7 @@ export default function Admin() {
       <button disabled={busy === u.uid} onClick={() => setTick(u, !u.verified)} className={`px-3 py-1.5 rounded-full text-sm font-semibold ${u.verified ? "bg-red-500/15 text-red-500" : "bg-primary text-primary-foreground"}`}>
         {busy === u.uid ? "…" : u.verified ? "Remove tick" : "Give tick"}
       </button>
+      <button onClick={() => toggleScholar(u)} className="px-2.5 py-1.5 rounded-full text-sm bg-muted">{scholars.some((s) => s.uid === u.uid) ? "🎓 Remove" : "🎓 Scholar"}</button>
     </div>
   );
 
@@ -153,6 +162,18 @@ export default function Admin() {
       {msg && <p className="text-sm mb-2 text-primary">{msg}</p>}
       <div className="divide-y divide-border">{results.map((u) => <Row key={u.uid} u={u} />)}</div>
       {q.trim() && !results.length && <p className="text-sm text-foreground/50 py-3">No accounts found. Names match from the first letters.</p>}
+      <h2 className="font-bold mt-8 mb-2">Events waiting ({evs.length})</h2>
+      {evs.map((e) => (
+        <div key={e.id} className="rounded-2xl border border-border p-3 mb-2 text-sm">
+          <p className="font-semibold">{e.title} <span className="text-xs text-muted-foreground">({e.kind})</span></p><p className="text-xs text-muted-foreground">{new Date(e.startAt).toLocaleString()} · {e.hostName}</p>
+          <p className="mt-1 break-all">{e.place || e.link}</p>{e.desc && <p className="text-muted-foreground mt-1">{e.desc}</p>}
+          <div className="flex gap-2 mt-2"><button onClick={async () => { await approveEvent(e.id).catch(() => {}); loadEvs(); }} className="rounded-full bg-primary text-primary-foreground px-4 py-1.5 font-semibold">Approve</button><button onClick={async () => { await deleteEvent(e.id).catch(() => {}); loadEvs(); }} className="rounded-full bg-muted px-4 py-1.5">Reject</button></div>
+        </div>
+      ))}
+      <h2 className="font-bold mt-8 mb-2">Scholars ({scholars.length})</h2>
+      <p className="text-xs text-muted-foreground mb-1">To add one, search the person's name at the top and tap “🎓 Scholar”.</p>
+      {scholars.map((s) => <div key={s.uid} className="flex items-center gap-2 py-1.5 border-b border-border text-sm"><span className="flex-1 truncate">{s.name} · {s.bio}</span><button onClick={async () => { await removeScholar(s.uid).catch(() => {}); loadSch(); }} className="text-xs underline">remove</button></div>)}
+
       <h2 className="font-bold mt-8 mb-2">App errors ({errs.length}) <button onClick={async () => { await clearErrors().catch(() => {}); loadErrs(); }} className="text-xs underline ml-2 font-normal">clear all</button></h2>
       {errs.length === 0 && <p className="text-sm text-muted-foreground">No errors reported. 🎉</p>}
       {errs.map((e) => <div key={e.id} className="border-b border-border py-2 text-xs"><p className="font-semibold break-all">{e.message}</p><p className="text-muted-foreground break-all">{e.route} · {e.where} · {new Date(e.at).toLocaleString()}</p><p className="text-muted-foreground break-all">{e.ua}</p></div>)}
