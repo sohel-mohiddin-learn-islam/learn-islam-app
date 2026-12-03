@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import PageHero from "@/components/PageHero";
 import { motion, AnimatePresence } from 'framer-motion';
 import { BookOpen, Search } from 'lucide-react';
@@ -7,6 +7,8 @@ import { AudioButton } from '@/components/AudioButton';
 import { IslamicDivider } from '@/components/IslamicDivider';
 import OfflineBar from '@/components/OfflineBar';
 import { cachedJson } from '@/lib/offline';
+import ShareCardSheet from '@/components/ShareCardSheet';
+import type { CardInput } from '@/lib/shareCard';
 
 const GOLD = '#D4AF37';
 
@@ -24,7 +26,15 @@ interface Verse {
   arabic: string;
   transliteration: string;
   english: string;
+  tafsir: string;
 }
+
+interface Edition { identifier: string; language: string; name: string; englishName: string; format: string; type: string }
+const API = 'https://api.alquran.cloud/v1';
+const RTL_LANGS = ['ur', 'ar', 'fa', 'ps', 'sd', 'ku', 'ug', 'dv'];
+const PREFERRED = ['en', 'hi', 'ur', 'bn', 'ta', 'ml', 'te', 'id', 'tr', 'fr', 'es', 'ru'];
+const ls = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const lset = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 
 const ARABIC_EDITION = 'quran-uthmani';
 const TRANSLITERATION_EDITION = 'en.transliteration';
@@ -44,6 +54,25 @@ export default function Surahs() {
 
   const [speaking, setSpeaking] = useState(false);
   const [search, setSearch] = useState('');
+
+  // translation / tafsir / reciter choices (remembered on the phone)
+  const [editions, setEditions] = useState<Edition[]>([]);
+  const [trEd, setTrEd] = useState(ls('li_qtr', TRANSLATION_EDITION));
+  const [tfEd, setTfEd] = useState(ls('li_qtf', ''));
+  const [recEd, setRecEd] = useState(ls('li_qrec', 'ar.alafasy'));
+  const [playIdx, setPlayIdx] = useState<number | null>(null);
+  const [playBusy, setPlayBusy] = useState(false);
+  const [playErr, setPlayErr] = useState('');
+  const [card, setCard] = useState<CardInput | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const urlsRef = useRef<string[]>([]);
+  const idxRef = useRef(0);
+  useEffect(() => { cachedJson(`${API}/edition`).then(d => setEditions(d?.data || [])).catch(() => {}); }, []);
+  const translations = editions.filter(e => e.type === 'translation' && e.format === 'text').sort((a, b) => { const ia = PREFERRED.indexOf(a.language), ib = PREFERRED.indexOf(b.language); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.englishName.localeCompare(b.englishName); });
+  const tafsirs = editions.filter(e => e.type === 'tafsir');
+  const reciters = editions.filter(e => e.format === 'audio' && e.type === 'versebyverse' && e.language === 'ar');
+  const trLang = (editions.find(e => e.identifier === trEd)?.language) || trEd.split('.')[0];
+  const tfLang = (editions.find(e => e.identifier === tfEd)?.language) || tfEd.split('.')[0];
 
   // Load the list of all 114 surahs once.
   useEffect(() => {
@@ -68,9 +97,10 @@ export default function Surahs() {
     Promise.all([
       cachedJson(`https://api.alquran.cloud/v1/surah/${number}/${ARABIC_EDITION}`),
       cachedJson(`https://api.alquran.cloud/v1/surah/${number}/${TRANSLITERATION_EDITION}`),
-      cachedJson(`https://api.alquran.cloud/v1/surah/${number}/${TRANSLATION_EDITION}`),
+      cachedJson(`https://api.alquran.cloud/v1/surah/${number}/${trEd}`),
+      tfEd ? cachedJson(`https://api.alquran.cloud/v1/surah/${number}/${tfEd}`).catch(() => null) : Promise.resolve(null),
     ])
-      .then(([arabicRes, translitRes, translationRes]) => {
+      .then(([arabicRes, translitRes, translationRes, tafsirRes]) => {
         const arabicAyahs = arabicRes?.data?.ayahs;
         const translitAyahs = translitRes?.data?.ayahs;
         const translationAyahs = translationRes?.data?.ayahs;
@@ -85,16 +115,35 @@ export default function Surahs() {
           arabic: a.text,
           transliteration: translitAyahs?.[i]?.text ?? '',
           english: translationAyahs[i]?.text ?? '',
+          tafsir: tafsirRes?.data?.ayahs?.[i]?.text ?? '',
         }));
         setVerses(combined);
       })
       .catch(() => setVersesError(true))
       .finally(() => setVersesLoading(false));
-  }, [stop]);
+  }, [stop, trEd, tfEd]);
 
   useEffect(() => {
     loadSurah(selectedNumber);
   }, [selectedNumber, loadSurah]);
+
+  // ---- verse by verse recitation with the current verse highlighted ----
+  const stopAudio = useCallback(() => { const a = audioRef.current; if (a) { a.onended = null; a.pause(); } setPlayIdx(null); setPlayBusy(false); }, []);
+  useEffect(() => () => stopAudio(), [stopAudio]);
+  useEffect(() => { stopAudio(); urlsRef.current = []; }, [selectedNumber, recEd, stopAudio]);
+  const playAt = (i: number) => {
+    const urls = urlsRef.current; if (i >= urls.length) { stopAudio(); return; }
+    idxRef.current = i; setPlayIdx(i);
+    if (!audioRef.current) audioRef.current = new Audio();
+    const a = audioRef.current; a.onended = () => playAt(i + 1); a.onerror = () => { setPlayErr('Could not play. Audio needs internet.'); stopAudio(); }; a.src = urls[i]; a.play().catch(() => { setPlayErr('Could not play. Audio needs internet.'); stopAudio(); });
+    document.getElementById(`v-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  const recite = async (from = 0) => {
+    setPlayErr(''); stop(); setSpeaking(false);
+    if (playIdx !== null && from === 0) { stopAudio(); return; }
+    try { if (urlsRef.current.length === 0) { setPlayBusy(true); const d = await cachedJson(`${API}/surah/${selectedNumber}/${recEd}`); urlsRef.current = (d?.data?.ayahs || []).map((x: any) => x.audio).filter(Boolean); setPlayBusy(false); } if (urlsRef.current.length === 0) { setPlayErr('This reciter has no audio for this surah.'); return; } playAt(from); }
+    catch { setPlayBusy(false); setPlayErr('Could not load the recitation. Check your internet.'); }
+  };
 
   const selected = surahList.find(s => s.number === selectedNumber);
 
@@ -220,6 +269,35 @@ export default function Surahs() {
               </div>
             )}
 
+            {selected && (
+              <div className="bg-card border border-border rounded-2xl p-4 mb-6 space-y-3">
+                <div className="flex items-center gap-2">
+                  <button onClick={() => recite(0)} disabled={playBusy || verses.length === 0} className="rounded-full bg-primary text-primary-foreground px-5 py-2.5 text-sm font-semibold disabled:opacity-50">
+                    {playBusy ? 'Loading…' : playIdx !== null ? '■ Stop recitation' : '🎧 Listen to the surah'}
+                  </button>
+                  {playIdx !== null && <span className="text-xs text-muted-foreground">Verse {playIdx + 1} of {verses.length}</span>}
+                </div>
+                {playErr && <p className="text-xs text-red-500">{playErr}</p>}
+                <div className="grid grid-cols-1 gap-2 text-sm">
+                  <label className="block"><span className="text-xs text-muted-foreground">Reciter</span>
+                    <select value={recEd} onChange={e => { setRecEd(e.target.value); lset('li_qrec', e.target.value); }} className="w-full bg-muted rounded-lg px-3 py-2 border border-border">
+                      {!reciters.some(r => r.identifier === recEd) && <option value={recEd}>{recEd}</option>}
+                      {reciters.map(r => <option key={r.identifier} value={r.identifier}>{r.englishName}</option>)}
+                    </select></label>
+                  <label className="block"><span className="text-xs text-muted-foreground">Translation language</span>
+                    <select value={trEd} onChange={e => { setTrEd(e.target.value); lset('li_qtr', e.target.value); }} className="w-full bg-muted rounded-lg px-3 py-2 border border-border">
+                      {!translations.some(t => t.identifier === trEd) && <option value={trEd}>{trEd}</option>}
+                      {translations.map(t => <option key={t.identifier} value={t.identifier}>{t.language.toUpperCase()} · {t.englishName}</option>)}
+                    </select></label>
+                  <label className="block"><span className="text-xs text-muted-foreground">Tafsir (explanation)</span>
+                    <select value={tfEd} onChange={e => { setTfEd(e.target.value); lset('li_qtf', e.target.value); }} className="w-full bg-muted rounded-lg px-3 py-2 border border-border">
+                      <option value="">Off</option>
+                      {tafsirs.map(t => <option key={t.identifier} value={t.identifier}>{t.language.toUpperCase()} · {t.englishName}</option>)}
+                    </select></label>
+                </div>
+              </div>
+            )}
+
             {showBismillah && !versesLoading && verses.length > 0 && (
               <div className="text-center mb-4">
                 <p className="text-xl font-serif text-primary/80" dir="rtl" style={{ fontFamily: "'Amiri', serif" }}>
@@ -249,10 +327,11 @@ export default function Surahs() {
 
             {!versesLoading && !versesError && (
               <div className="space-y-4">
-                {verses.map(verse => (
+                {verses.map((verse, vi) => (
                   <div
                     key={verse.number}
-                    className="bg-card border border-border rounded-xl overflow-hidden"
+                    id={`v-${vi}`}
+                    className={`bg-card border rounded-xl overflow-hidden transition-colors ${playIdx === vi ? 'border-primary ring-2 ring-primary/40 bg-primary/5' : 'border-border'}`}
                   >
                     <div className="p-4 bg-muted/20">
                       <div className="flex items-start gap-3">
@@ -276,7 +355,12 @@ export default function Surahs() {
                     )}
 
                     <div className="px-4 pb-4 pt-1">
-                      <p className="text-base font-sans text-foreground/90 leading-relaxed">{verse.english}</p>
+                      <p className="text-base font-sans text-foreground/90 leading-relaxed" dir={RTL_LANGS.includes(trLang) ? 'rtl' : 'ltr'}>{verse.english}</p>
+                      {verse.tafsir && <p className="mt-2 text-sm font-sans text-foreground/70 leading-relaxed border-t border-border/50 pt-2" dir={RTL_LANGS.includes(tfLang) ? 'rtl' : 'ltr'}><span className="text-xs font-semibold text-primary">Tafsir · </span>{verse.tafsir}</p>}
+                      <div className="flex gap-4 mt-2 text-xs text-primary">
+                        <button onClick={() => recite(vi)}>▶ Play from here</button>
+                        <button onClick={() => setCard({ arabic: verse.arabic, text: verse.english, source: `Qur'an ${selectedNumber}:${verse.number}` })}>🖼 Picture</button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -294,6 +378,7 @@ export default function Surahs() {
           </motion.div>
         </AnimatePresence>
       </div>
+      {card && <ShareCardSheet card={card} onClose={() => setCard(null)} />}
     </div>
   );
-                                  }
+}
