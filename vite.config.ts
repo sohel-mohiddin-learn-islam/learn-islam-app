@@ -21,10 +21,12 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       output: {
-        manualChunks: {
-          react: ["react", "react-dom", "wouter"],
-          firebase: ["firebase/app", "firebase/auth", "firebase/firestore"],
-          motion: ["framer-motion"],
+        manualChunks(id: string) {
+          if (!id.includes("node_modules")) return undefined;
+          if (/node_modules\/(@?firebase|@firebase)\//.test(id)) return "firebase";
+          if (/node_modules\/(react|react-dom|scheduler|wouter)\//.test(id)) return "react";
+          if (/node_modules\/framer-motion\//.test(id)) return "motion";
+          return undefined;
         },
       },
     },
