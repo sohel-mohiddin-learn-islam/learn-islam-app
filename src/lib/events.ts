@@ -1,13 +1,23 @@
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, query, setDoc, updateDoc, where } from "firebase/firestore";
 import { db } from "./firebase";
+import { guardSend } from "./safety";
 
 /* ---------- events: live online sessions and masjid events ---------- */
-export type EventItem = { id: string; kind: "live" | "masjid"; title: string; desc: string; startAt: number; endAt: number; place: string; link: string; hostId: string; hostName: string; status: "pending" | "approved"; createdAt: number };
+export type EventItem = { id: string; kind: "live" | "masjid"; title: string; desc: string; startAt: number; endAt: number; place: string; link: string; hostId: string; hostName: string; status: "pending" | "approved"; createdAt: number; recordingUrl?: string };
 const mapE = (s: any) => s.docs.map((d: any) => ({ id: d.id, ...d.data() })) as EventItem[];
-export async function upcomingEvents(): Promise<EventItem[]> {
-  const from = Date.now() - 6 * 3600000;
-  return mapE(await getDocs(query(collection(db, "events"), where("status", "==", "approved"), where("endAt", ">=", from), limit(60)))).sort((a, b) => a.startAt - b.startAt);
-}
+async function approvedAll(): Promise<EventItem[]> { return mapE(await getDocs(query(collection(db, "events"), where("status", "==", "approved"), limit(300)))); }
+/** Not yet finished (includes live now). Filtered here so no special index is needed. */
+export async function upcomingEvents(): Promise<EventItem[]> { return (await approvedAll()).filter((e) => e.endAt >= Date.now()).sort((a, b) => a.startAt - b.startAt); }
+/** Finished sessions, newest first. */
+export async function pastEvents(): Promise<EventItem[]> { return (await approvedAll()).filter((e) => e.endAt < Date.now()).sort((a, b) => b.startAt - a.startAt).slice(0, 60); }
+export const setRecording = (id: string, url: string) => updateDoc(doc(db, "events", id), { recordingUrl: url });
+
+/* ---------- Q&A inside a session ---------- */
+export type QA = { id: string; uid: string; name: string; text: string; createdAt: number; answer?: string; answeredBy?: string; answeredAt?: number };
+export async function getQA(eventId: string): Promise<QA[]> { return (await getDocs(query(collection(db, "events", eventId, "qa"), limit(200)))).docs.map((d) => ({ id: d.id, ...d.data() }) as QA).sort((a, b) => a.createdAt - b.createdAt); }
+export const askInSession = (eventId: string, uid: string, name: string, text: string) => { guardSend("qa", text, 3, 60000); return addDoc(collection(db, "events", eventId, "qa"), { uid, name, text: text.trim().slice(0, 300), createdAt: Date.now() }); };
+export const answerInSession = (eventId: string, qid: string, answer: string, by: string) => updateDoc(doc(db, "events", eventId, "qa", qid), { answer: answer.trim().slice(0, 1500), answeredBy: by, answeredAt: Date.now() });
+export const deleteQA = (eventId: string, qid: string) => deleteDoc(doc(db, "events", eventId, "qa", qid));
 export async function myEvents(uid: string) { return mapE(await getDocs(query(collection(db, "events"), where("hostId", "==", uid), limit(30)))).sort((a, b) => b.createdAt - a.createdAt); }
 export async function pendingEvents() { return mapE(await getDocs(query(collection(db, "events"), where("status", "==", "pending"), limit(50)))).sort((a, b) => a.createdAt - b.createdAt); }
 export const createEvent = (e: Omit<EventItem, "id" | "createdAt">) => addDoc(collection(db, "events"), { ...e, createdAt: Date.now() });

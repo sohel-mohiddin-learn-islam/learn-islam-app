@@ -21,8 +21,20 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.status == 'approved' || resource.data.hostId == request.auth.uid || isAdmin());
       allow create: if signedIn() && request.resource.data.hostId == request.auth.uid
                     && (request.resource.data.status == 'pending' || (request.resource.data.status == 'approved' && isScholar()));
-      allow update: if isAdmin();
+      // the host may only add a recording link to their own session
+      allow update: if isAdmin() || (signedIn() && resource.data.hostId == request.auth.uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recordingUrl']));
       allow delete: if isAdmin() || (signedIn() && resource.data.hostId == request.auth.uid);
+
+      // Questions from the audience; the host (scholar) writes a clear answer under each one
+      match /qa/{qid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.uid == request.auth.uid && !('answer' in request.resource.data);
+        allow update: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/events/$(evid)).data.hostId == request.auth.uid)
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer', 'answeredBy', 'answeredAt']);
+        allow delete: if signedIn() && (isAdmin() || resource.data.uid == request.auth.uid
+                      || get(/databases/$(database)/documents/events/$(evid)).data.hostId == request.auth.uid);
+      }
     }
 
     // Invites: a person can record one inviter for themselves; the inviter reads the count
@@ -103,13 +115,13 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
     }
 
-    // Charity: only the admin lists campaigns; donors write their own donation record after paying
+    // Charity: only the admin lists campaigns; donation records are written by the payment server
     match /campaigns/{cmid} {
       allow read: if signedIn();
       allow write: if isAdmin();
     }
     match /donations/{did} {
-      allow create: if signedIn() && request.resource.data.donorId == request.auth.uid && request.resource.data.paymentId is string;
+      // created only by the payment server after Razorpay confirms the payment
       allow read: if signedIn() && (resource.data.donorId == request.auth.uid || isAdmin());
     }
 
@@ -137,10 +149,9 @@ service cloud.firestore {
       allow read, delete: if isAdmin();
     }
 
-    // Tips for creators: the sender writes the tip record after paying; the creator, sender and admin read it
+    // Tips for creators: the payment server writes the record after payment; the creator, sender and admin read it
     match /tips/{tid} {
-      allow create: if signedIn() && request.resource.data.fromId == request.auth.uid
-                    && request.resource.data.creatorShare <= request.resource.data.amount;
+      // created only by the payment server after Razorpay confirms the payment
       allow read: if signedIn() && (resource.data.toId == request.auth.uid || resource.data.fromId == request.auth.uid || isAdmin());
     }
     // Payout requests: the creator asks, only the admin marks them paid or rejected

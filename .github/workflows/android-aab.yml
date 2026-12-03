@@ -25,6 +25,7 @@ jobs:
           VITE_MEDIA_BASE: https://sohel-mohiddin-learn-islam.github.io/learn-islam-app/
           VITE_AI_TUTOR_ENDPOINT: ${{ vars.AI_ENDPOINT }}
         run: |
+          if [ -z "$VITE_AI_TUTOR_ENDPOINT" ] && [ -s worker-url.txt ]; then export VITE_AI_TUTOR_ENDPOINT="$(tr -d '[:space:]' < worker-url.txt)"; fi
           npx vite build --config vite.config.ts --base=/
           # keep the APK small: the big intro/reel videos stream from the website
           rm -f dist/*.mp4
