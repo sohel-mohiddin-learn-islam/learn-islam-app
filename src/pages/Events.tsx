@@ -89,7 +89,7 @@ export default function Events() {
         <div className="space-y-2"><input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Title (e.g. Friday night lecture)" className={inputCls} /><textarea value={f.desc} onChange={(e) => setF({ ...f, desc: e.target.value })} rows={3} placeholder="Details (speaker, topic, language…)" className={inputCls} />
           <div className="flex gap-2"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inputCls} /><input type="time" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} className={inputCls} /></div>
           <input value={f.mins} inputMode="numeric" onChange={(e) => setF({ ...f, mins: e.target.value.replace(/\D/g, "") })} placeholder="Length in minutes" className={inputCls} />
-          {f.kind === "masjid" ? <input value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} placeholder="Masjid name and address" className={inputCls} /> : <input value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} placeholder="Optional: your own Zoom/Meet link. Leave empty to stream inside the app" className={inputCls} />}
+          {f.kind === "masjid" ? <input value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} placeholder="Masjid name and address" className={inputCls} /> : <input value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} placeholder="Optional: YouTube live link. Leave empty to stream inside the app" className={inputCls} />}
           <Btn disabled={busy} onClick={submit} className="w-full">{busy ? "Sending…" : scholar ? "Publish" : "Send for approval"}</Btn></div></Card>}
     </Shell>
   );

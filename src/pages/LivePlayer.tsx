@@ -4,10 +4,14 @@ import Shell, { Btn, Card } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { authedPost } from "@/lib/ads";
 import { getEvent, lowerHand, raiseHand, sendChat, setChatOff, setLiveNow, type EventItem } from "@/lib/events";
+import { shareContent } from "@/lib/share";
 import { ChatTab, HandsTab, PollTab, useLiveData } from "@/components/LiveExtras";
 import { QABox } from "@/pages/Events";
 
 type LK = typeof import("livekit-client");
+const SITE = "https://sohel-mohiddin-learn-islam.github.io/learn-islam-app";
+/** Video id of a YouTube watch / live / short / youtu.be link, or null. */
+const youtubeId = (u?: string) => { const m = (u || "").match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|live\/|embed\/|shorts\/))([A-Za-z0-9_-]{11})/); return m ? m[1] : null; };
 
 /** In-app live stream: the host broadcasts from the phone camera, everyone else watches. Quality adapts to each viewer's network. */
 export default function LivePlayer() {
@@ -91,18 +95,21 @@ export default function LivePlayer() {
 
   if (ev === undefined) return <Shell title="Live"><p className="text-white/60">Loading…</p></Shell>;
   if (!ev || ev.kind !== "live" || ev.status !== "approved") return <Shell title="Live"><Card><p>This session was not found.</p></Card></Shell>;
-  const running = state === "live" || state === "waiting" || state === "connecting";
+  const yt = youtubeId(ev.link);
+  const running = !!yt || state === "live" || state === "waiting" || state === "connecting";
+  const share = () => shareContent({ title: ev.title, text: `Join the live session "${ev.title}" by ${ev.hostName} on Learn Islam: ${SITE}/live/${id}` });
   const REACTS = ["👍", "❤️", "👏", "🤲", "☝️"];
   const stage = (
     <div className={big ? "fixed inset-0 z-[60] bg-black" : "relative rounded-2xl overflow-hidden bg-black mb-3 border border-white/10 h-[58vh] min-h-[320px]"}>
       <style>{"@keyframes liFloat{0%{transform:translateY(0) scale(.8);opacity:0}15%{opacity:1}100%{transform:translateY(-260px) scale(1.4);opacity:0}}"}</style>
+      {yt && <iframe title="YouTube live" src={`https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&playsinline=1&rel=0`} className="absolute inset-0 w-full h-full border-0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />}
       <div ref={boxRef} className={`absolute inset-0 ${front && host ? "[&_.li-self]:[transform:scaleX(-1)]" : ""}`} />
       <div ref={audioBox} className="hidden" />
       <div className="absolute inset-0 pointer-events-none overflow-hidden">{floats.map((f) => <span key={f.k} className="absolute text-3xl" style={{ left: `${f.x}%`, bottom: 70, animation: "liFloat 2.6s ease-out forwards" }}>{f.e}</span>)}</div>
-      {state === "live" && <span className="absolute top-2 left-2 rounded-full bg-red-500 text-white text-xs font-bold px-2.5 py-1">● LIVE</span>}
+      {(state === "live" || !!yt) && <span className="absolute top-2 left-2 rounded-full bg-red-500 text-white text-xs font-bold px-2.5 py-1">● LIVE</span>}
       {running && <span className="absolute top-2 left-20 rounded-full bg-black/60 text-white text-xs px-2.5 py-1">👁 {viewers + (host ? 0 : 1)}</span>}
       <button onClick={() => setBig(!big)} className="absolute top-2 right-2 rounded-full bg-black/60 text-white text-sm px-3 py-1">{big ? "✕ Close" : "⤢ Full"}</button>
-      {(state === "idle" || state === "waiting" || state === "ended" || state === "connecting") && <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 text-white">
+      {!yt && (state === "idle" || state === "waiting" || state === "ended" || state === "connecting") && <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 text-white">
         <p className="text-4xl mb-2">{state === "ended" ? "🕌" : "🎙️"}</p>
         <p className="font-semibold">{state === "connecting" ? "Connecting…" : state === "waiting" ? "Waiting for the scholar to start…" : state === "ended" ? "The live session has ended" : host ? "You are the host of this session" : "Ready to watch"}</p>
         {state === "ended" && <p className="text-sm text-white/60 mt-1">Questions and answers stay below.</p>}
@@ -118,8 +125,10 @@ export default function LivePlayer() {
     <Shell title={ev.title}>
       {stage}
       <p className="text-xs text-white/55 mb-3">{ev.hostName} · {new Date(ev.startAt).toLocaleString()}</p>
+      <button onClick={share} className="w-full rounded-2xl bg-white/10 py-2.5 text-sm font-semibold mb-3">🔗 Share link to this session</button>
+      {yt && host && <p className="rounded-xl bg-white/10 text-xs px-3 py-2 mb-3">This session shows your YouTube live. Start the live in the YouTube app or on a computer. People watch it here and can chat, raise hands and answer polls.</p>}
       {err && <p className="rounded-xl bg-red-500/15 text-red-200 text-sm px-3 py-2 mb-3">{err}</p>}
-      {host ? (running ? <><div className="grid grid-cols-4 gap-2 mb-2">
+      {yt ? null : host ? (running ? <><div className="grid grid-cols-4 gap-2 mb-2">
           <button onClick={toggleMic} className={`rounded-2xl py-3 text-sm ${mic ? "bg-white/10" : "bg-red-500/30"}`}>{mic ? "🎤 Mic" : "🔇 Muted"}</button>
           <button onClick={toggleCam} className={`rounded-2xl py-3 text-sm ${cam ? "bg-white/10" : "bg-red-500/30"}`}>{cam ? "📷 Cam" : "🚫 Off"}</button>
           <button onClick={flip} className="rounded-2xl py-3 text-sm bg-white/10">🔄 Flip</button>

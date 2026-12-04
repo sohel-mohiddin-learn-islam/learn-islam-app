@@ -19,7 +19,12 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm install --no-audit --no-fund
-      - run: npm run build
+      - name: Build the website (with the live-server address)
+        run: |
+          if [ -s worker-url.txt ]; then export VITE_AI_TUTOR_ENDPOINT="$(tr -d '[:space:]' < worker-url.txt)"; fi
+          npm run build
+          # lets a shared link such as /live/<id> open the app on GitHub Pages
+          cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
