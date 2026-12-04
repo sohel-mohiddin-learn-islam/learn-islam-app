@@ -36,8 +36,36 @@ service cloud.firestore {
                     && (request.resource.data.status == 'pending' || (request.resource.data.status == 'approved' && isScholar()));
       // the host may only add a recording link or switch the live flag on their own session
       allow update: if isAdmin() || (signedIn() && resource.data.hostId == request.auth.uid
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recordingUrl', 'liveNow']));
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recordingUrl', 'liveNow', 'chatOff']));
       allow delete: if isAdmin() || (signedIn() && resource.data.hostId == request.auth.uid);
+
+      // Live chat and reactions (the host can switch chat off or delete messages)
+      match /chat/{mid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+                      && (get(/databases/$(database)/documents/events/$(evid)).data.get('chatOff', false) == false
+                          || get(/databases/$(database)/documents/events/$(evid)).data.hostId == request.auth.uid);
+        allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin()
+                      || get(/databases/$(database)/documents/events/$(evid)).data.hostId == request.auth.uid);
+      }
+
+      // Raised hands: each person controls their own; the host can lower any
+      match /hands/{huid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && request.auth.uid == huid;
+        allow delete: if signedIn() && (request.auth.uid == huid
+                      || get(/databases/$(database)/documents/events/$(evid)).data.hostId == request.auth.uid);
+      }
+
+      // Polls made by the host; each person votes once as themselves
+      match /polls/{pid} {
+        allow read: if signedIn();
+        allow create, update, delete: if signedIn() && (get(/databases/$(database)/documents/events/$(evid)).data.hostId == request.auth.uid || isAdmin());
+        match /votes/{vuid} {
+          allow read: if signedIn();
+          allow create, update: if signedIn() && request.auth.uid == vuid;
+        }
+      }
 
       // Questions from the audience; the host (scholar) writes a clear answer under each one
       match /qa/{qid} {

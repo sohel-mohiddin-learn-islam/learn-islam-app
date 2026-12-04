@@ -3,7 +3,7 @@ import { db } from "./firebase";
 import { guardSend } from "./safety";
 
 /* ---------- events: live online sessions and masjid events ---------- */
-export type EventItem = { id: string; kind: "live" | "masjid"; title: string; desc: string; startAt: number; endAt: number; place: string; link: string; hostId: string; hostName: string; status: "pending" | "approved"; createdAt: number; recordingUrl?: string; liveNow?: boolean };
+export type EventItem = { id: string; kind: "live" | "masjid"; title: string; desc: string; startAt: number; endAt: number; place: string; link: string; hostId: string; hostName: string; status: "pending" | "approved"; createdAt: number; recordingUrl?: string; liveNow?: boolean; chatOff?: boolean };
 const mapE = (s: any) => s.docs.map((d: any) => ({ id: d.id, ...d.data() })) as EventItem[];
 async function approvedAll(): Promise<EventItem[]> { return mapE(await getDocs(query(collection(db, "events"), where("status", "==", "approved"), limit(300)))); }
 /** Not yet finished (includes live now). Filtered here so no special index is needed. */
@@ -66,3 +66,18 @@ export async function resignScholar(uid: string) { await deleteDoc(doc(db, "scho
 
 export async function getEvent(id: string): Promise<EventItem | null> { const d = await getDoc(doc(db, "events", id)); return d.exists() ? ({ id: d.id, ...d.data() } as EventItem) : null; }
 export const setLiveNow = (id: string, on: boolean) => updateDoc(doc(db, "events", id), { liveNow: on });
+
+/* ---------- live room extras: chat, reactions, raised hands, polls ---------- */
+export type ChatMsg = { id: string; uid: string; name: string; text: string; kind: "msg" | "react"; createdAt: number };
+export const sendChat = (eventId: string, uid: string, name: string, text: string, kind: "msg" | "react" = "msg") => {
+  if (kind === "msg") guardSend("lchat", text, 6, 15000);
+  return addDoc(collection(db, "events", eventId, "chat"), { uid, name, text: text.trim().slice(0, 300), kind, createdAt: Date.now() });
+};
+export const deleteChat = (eventId: string, id: string) => deleteDoc(doc(db, "events", eventId, "chat", id));
+export const raiseHand = (eventId: string, uid: string, name: string) => setDoc(doc(db, "events", eventId, "hands", uid), { uid, name, at: Date.now() });
+export const lowerHand = (eventId: string, uid: string) => deleteDoc(doc(db, "events", eventId, "hands", uid));
+export const setChatOff = (eventId: string, on: boolean) => updateDoc(doc(db, "events", eventId), { chatOff: on });
+export type Poll = { id: string; q: string; options: string[]; open: boolean; createdAt: number };
+export const createPoll = (eventId: string, q: string, options: string[]) => addDoc(collection(db, "events", eventId, "polls"), { q: q.trim().slice(0, 150), options: options.map((o) => o.trim().slice(0, 60)).filter(Boolean).slice(0, 5), open: true, createdAt: Date.now() });
+export const closePoll = (eventId: string, pid: string) => updateDoc(doc(db, "events", eventId, "polls", pid), { open: false });
+export const votePoll = (eventId: string, pid: string, uid: string, choice: number) => setDoc(doc(db, "events", eventId, "polls", pid, "votes", uid), { choice, at: Date.now() });

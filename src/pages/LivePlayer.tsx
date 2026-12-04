@@ -3,7 +3,8 @@ import { useRoute, useLocation } from "wouter";
 import Shell, { Btn, Card } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { authedPost } from "@/lib/ads";
-import { getEvent, setLiveNow, type EventItem } from "@/lib/events";
+import { getEvent, lowerHand, raiseHand, sendChat, setChatOff, setLiveNow, type EventItem } from "@/lib/events";
+import { ChatTab, HandsTab, PollTab, useLiveData } from "@/components/LiveExtras";
 import { QABox } from "@/pages/Events";
 
 type LK = typeof import("livekit-client");
@@ -17,11 +18,15 @@ export default function LivePlayer() {
   const [ev, setEv] = useState<EventItem | null | undefined>(undefined);
   const [state, setState] = useState<"idle" | "connecting" | "live" | "waiting" | "ended">("idle");
   const [err, setErr] = useState(""), [viewers, setViewers] = useState(0), [mic, setMic] = useState(true), [cam, setCam] = useState(true), [front, setFront] = useState(true);
+  const [big, setBig] = useState(false), [tab, setTab] = useState<"chat" | "qa" | "hands" | "poll" | "people">("chat"), [people, setPeople] = useState<string[]>([]), [floats, setFloats] = useState<{ k: number; e: string; x: number }[]>([]), [chatOff, setChatOffS] = useState(false);
+  const lastReact = useRef(0), wake = useRef<any>(null);
+  const addFloat = (e: string) => { const k = Date.now() + Math.random(); setFloats((f) => [...f.slice(-14), { k, e, x: 8 + Math.random() * 80 }]); setTimeout(() => setFloats((f) => f.filter((x) => x.k !== k)), 2600); };
+  const data = useLiveData(id, addFloat);
   const roomRef = useRef<any>(null), lkRef = useRef<LK | null>(null), boxRef = useRef<HTMLDivElement>(null), audioBox = useRef<HTMLDivElement>(null);
-  useEffect(() => { getEvent(id).then(setEv).catch(() => setEv(null)); }, [id]);
+  useEffect(() => { getEvent(id).then((e) => { setEv(e); setChatOffS(!!e?.chatOff); }).catch(() => setEv(null)); }, [id]);
   const host = !!user && ev?.hostId === user.uid;
   const lockUp = (on: boolean) => { try { (window as any).LiOrient?.lock(on); } catch { /* */ } };
-  useEffect(() => () => { lockUp(false); try { roomRef.current?.disconnect(); } catch { /* */ } }, []);
+  useEffect(() => () => { lockUp(false); try { wake.current?.release(); } catch { /* */ } try { roomRef.current?.disconnect(); } catch { /* */ } }, []);
 
   const attach = (track: any) => {
     if (track.kind === "video" && boxRef.current) { boxRef.current.innerHTML = ""; const el = track.attach() as HTMLVideoElement; el.setAttribute("playsinline", "true"); el.style.cssText = "width:100%;height:100%;object-fit:contain;background:#000"; boxRef.current.appendChild(el); }
@@ -40,7 +45,8 @@ export default function LivePlayer() {
         publishDefaults: { simulcast: true, videoSimulcastLayers: [lk.VideoPresets.h360, lk.VideoPresets.h216], videoEncoding: { maxBitrate: 1_400_000, maxFramerate: 30 }, dtx: true, red: true },
       });
       roomRef.current = room;
-      const count = () => setViewers(Math.max(0, room.numParticipants - 1));
+      const count = () => { setViewers(Math.max(0, room.numParticipants - 1)); setPeople(Array.from(room.remoteParticipants.values()).map((p: any) => p.name || "User")); };
+      try { wake.current = await (navigator as any).wakeLock?.request("screen"); } catch { /* */ }
       room.on(lk.RoomEvent.ParticipantConnected, count).on(lk.RoomEvent.ParticipantDisconnected, count);
       room.on(lk.RoomEvent.TrackSubscribed, (t: any) => { attach(t); setState("live"); });
       room.on(lk.RoomEvent.TrackUnsubscribed, (t: any) => { try { t.detach().forEach((e: HTMLElement) => e.remove()); } catch { /* */ } if (!publish && t.kind === "video") setState("waiting"); });
@@ -66,7 +72,7 @@ export default function LivePlayer() {
       setErr(m === "NOTOKEN" ? "The server did not send a live token. The Worker code is old or was not deployed." : m.includes("not set up yet") ? "The Worker is missing LIVEKIT_URL, LIVEKIT_API_KEY or LIVEKIT_API_SECRET." : /Please sign in|401/.test(m) ? "Please sign in again." : /Only the host/.test(m) ? m : /permission|denied|NotAllowed/i.test(m) ? "Allow the camera and microphone for Learn Islam in your phone settings." : m || "Could not connect. Check your internet and try again.");
     }
   };
-  const stop = async () => { lockUp(false); try { roomRef.current?.disconnect(); } catch { /* */ } if (host) await setLiveNow(id, false).catch(() => {}); setState("ended"); };
+  const stop = async () => { lockUp(false); try { wake.current?.release(); } catch { /* */ } try { roomRef.current?.disconnect(); } catch { /* */ } if (host) await setLiveNow(id, false).catch(() => {}); setState("ended"); };
   const flip = async () => {
     try {
       const lk = lkRef.current!, next = !front;
@@ -78,32 +84,58 @@ export default function LivePlayer() {
   const toggleMic = async () => { await roomRef.current?.localParticipant.setMicrophoneEnabled(!mic).catch(() => {}); setMic(!mic); };
   const toggleCam = async () => { await roomRef.current?.localParticipant.setCameraEnabled(!cam).catch(() => {}); setCam(!cam); };
 
+  const uid = user?.uid || "", uname = user?.displayName || "User";
+  const myHand = data.hands.some((h) => h.uid === uid);
+  const react = (e: string) => { if (!user || Date.now() - lastReact.current < 1200) return; lastReact.current = Date.now(); addFloat(e); sendChat(id, uid, uname, e, "react").catch(() => {}); };
+  const toggleHand = () => (myHand ? lowerHand(id, uid) : raiseHand(id, uid, uname)).catch(() => {});
+
   if (ev === undefined) return <Shell title="Live"><p className="text-white/60">Loading…</p></Shell>;
   if (!ev || ev.kind !== "live" || ev.status !== "approved") return <Shell title="Live"><Card><p>This session was not found.</p></Card></Shell>;
   const running = state === "live" || state === "waiting" || state === "connecting";
+  const REACTS = ["👍", "❤️", "👏", "🤲", "☝️"];
+  const stage = (
+    <div className={big ? "fixed inset-0 z-[60] bg-black" : "relative rounded-2xl overflow-hidden bg-black mb-3 border border-white/10 h-[58vh] min-h-[320px]"}>
+      <style>{"@keyframes liFloat{0%{transform:translateY(0) scale(.8);opacity:0}15%{opacity:1}100%{transform:translateY(-260px) scale(1.4);opacity:0}}"}</style>
+      <div ref={boxRef} className={`absolute inset-0 ${front && host ? "[&_.li-self]:[transform:scaleX(-1)]" : ""}`} />
+      <div ref={audioBox} className="hidden" />
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">{floats.map((f) => <span key={f.k} className="absolute text-3xl" style={{ left: `${f.x}%`, bottom: 70, animation: "liFloat 2.6s ease-out forwards" }}>{f.e}</span>)}</div>
+      {state === "live" && <span className="absolute top-2 left-2 rounded-full bg-red-500 text-white text-xs font-bold px-2.5 py-1">● LIVE</span>}
+      {running && <span className="absolute top-2 left-20 rounded-full bg-black/60 text-white text-xs px-2.5 py-1">👁 {viewers + (host ? 0 : 1)}</span>}
+      <button onClick={() => setBig(!big)} className="absolute top-2 right-2 rounded-full bg-black/60 text-white text-sm px-3 py-1">{big ? "✕ Close" : "⤢ Full"}</button>
+      {(state === "idle" || state === "waiting" || state === "ended" || state === "connecting") && <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 text-white">
+        <p className="text-4xl mb-2">{state === "ended" ? "🕌" : "🎙️"}</p>
+        <p className="font-semibold">{state === "connecting" ? "Connecting…" : state === "waiting" ? "Waiting for the scholar to start…" : state === "ended" ? "The live session has ended" : host ? "You are the host of this session" : "Ready to watch"}</p>
+        {state === "ended" && <p className="text-sm text-white/60 mt-1">Questions and answers stay below.</p>}
+      </div>}
+      {big && <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-black/80 to-transparent text-white">
+        <div className="max-h-28 overflow-hidden mb-2 space-y-0.5 text-sm">{data.chat.filter((m) => m.kind === "msg").slice(-4).map((m) => <p key={m.id}><b className="text-emerald-300">{m.name}</b> {m.text}</p>)}</div>
+        <div className="flex gap-2 items-center">{!host && REACTS.map((e) => <button key={e} onClick={() => react(e)} className="text-2xl">{e}</button>)}{!host && <button onClick={toggleHand} className={`ml-auto rounded-full px-3 py-1 text-sm ${myHand ? "bg-amber-400 text-black" : "bg-white/15"}`}>✋ {myHand ? "Lower" : "Raise"}</button>}</div>
+      </div>}
+    </div>
+  );
+  const TABS: [typeof tab, string][] = [["chat", "💬 Chat"], ["qa", "❓ Q&A"], ["hands", `✋ ${data.hands.length || ""}`], ["poll", "📊 Poll"], ["people", `👥 ${running ? viewers + 1 : ""}`]];
   return (
     <Shell title={ev.title}>
-      <div className="relative rounded-2xl overflow-hidden bg-black aspect-video mb-3 border border-white/10">
-        <div ref={boxRef} className={`absolute inset-0 ${front ? "[&_.li-self]:[transform:scaleX(-1)]" : ""}`} />
-        <div ref={audioBox} className="hidden" />
-        {state === "live" && <span className="absolute top-2 left-2 rounded-full bg-red-500 text-white text-xs font-bold px-2.5 py-1">● LIVE</span>}
-        {running && <span className="absolute top-2 right-2 rounded-full bg-black/60 text-white text-xs px-2.5 py-1">👁 {viewers + (host ? 0 : 1)}</span>}
-        {(state === "idle" || state === "waiting" || state === "ended" || state === "connecting") && <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-          <p className="text-4xl mb-2">{state === "ended" ? "🕌" : "🎙️"}</p>
-          <p className="font-semibold">{state === "connecting" ? "Connecting…" : state === "waiting" ? "Waiting for the scholar to start…" : state === "ended" ? "The live session has ended" : host ? "You are the host of this session" : "Ready to watch"}</p>
-          {state === "ended" && <p className="text-sm text-white/60 mt-1">Questions and answers stay below.</p>}
-        </div>}
-      </div>
+      {stage}
       <p className="text-xs text-white/55 mb-3">{ev.hostName} · {new Date(ev.startAt).toLocaleString()}</p>
       {err && <p className="rounded-xl bg-red-500/15 text-red-200 text-sm px-3 py-2 mb-3">{err}</p>}
-      {host ? (running ? <div className="grid grid-cols-4 gap-2 mb-3">
+      {host ? (running ? <><div className="grid grid-cols-4 gap-2 mb-2">
           <button onClick={toggleMic} className={`rounded-2xl py-3 text-sm ${mic ? "bg-white/10" : "bg-red-500/30"}`}>{mic ? "🎤 Mic" : "🔇 Muted"}</button>
           <button onClick={toggleCam} className={`rounded-2xl py-3 text-sm ${cam ? "bg-white/10" : "bg-red-500/30"}`}>{cam ? "📷 Cam" : "🚫 Off"}</button>
           <button onClick={flip} className="rounded-2xl py-3 text-sm bg-white/10">🔄 Flip</button>
           <button onClick={stop} className="rounded-2xl py-3 text-sm bg-red-500 font-bold">End</button></div>
+          <label className="flex items-center gap-2 text-sm text-white/70 mb-3"><input type="checkbox" checked={chatOff} onChange={(e) => { setChatOffS(e.target.checked); setChatOff(id, e.target.checked).catch(() => {}); }} /> Turn chat off for viewers</label></>
         : <><Btn onClick={() => join(true)} className="w-full mb-2">{state === "ended" ? "Go live again" : "🔴 Go live now"}</Btn><p className="text-xs text-white/50 mb-3">Tips for good quality: use Wi-Fi or strong 4G, sit in a quiet place with light in front of you, and keep the phone steady.</p></>)
-        : (!running && state !== "ended" ? <Btn onClick={() => join(false)} className="w-full mb-3">▶ Watch live</Btn> : state === "ended" ? <Btn onClick={() => join(false)} className="w-full mb-3">Rejoin</Btn> : null)}
-      <Card><QABox e={ev} past={state === "ended" && !host ? false : false} /></Card>
+        : (<>{!running && state !== "ended" && <Btn onClick={() => join(false)} className="w-full mb-3">▶ Watch live</Btn>}{state === "ended" && <Btn onClick={() => join(false)} className="w-full mb-3">Rejoin</Btn>}
+          {running && <div className="flex items-center gap-2 mb-3">{REACTS.map((e) => <button key={e} onClick={() => react(e)} className="text-2xl rounded-full bg-white/10 w-11 h-11">{e}</button>)}<button onClick={toggleHand} className={`ml-auto rounded-full px-3 py-2 text-sm ${myHand ? "bg-amber-400 text-black font-semibold" : "bg-white/10"}`}>✋ {myHand ? "Lower" : "Raise"}</button></div>}</>)}
+      <div className="flex gap-1.5 mb-2 overflow-x-auto">{TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm ${tab === k ? "bg-white text-black font-semibold" : "bg-white/10"}`}>{l}</button>)}</div>
+      <Card>
+        {tab === "chat" && <ChatTab eventId={id} data={data} uid={uid} name={uname} host={host} chatOff={chatOff || !!ev.chatOff} />}
+        {tab === "qa" && <QABox e={ev} past={false} />}
+        {tab === "hands" && <HandsTab eventId={id} data={data} host={host} />}
+        {tab === "poll" && <PollTab eventId={id} data={data} uid={uid} host={host} />}
+        {tab === "people" && <div className="text-sm">{running ? <><p className="py-1">🎙️ {ev.hostName} <span className="text-white/45">(host)</span></p>{people.filter((n) => n !== ev.hostName).map((n, i) => <p key={i} className="py-1">👤 {n}</p>)}{people.length === 0 && <p className="text-xs text-white/45">Nobody else has joined yet.</p>}</> : <p className="text-xs text-white/45">Join the session to see who is here.</p>}</div>}
+      </Card>
       <button onClick={() => go("/events")} className="block mx-auto text-xs underline text-white/40 mt-3">All events</button>
     </Shell>
   );
