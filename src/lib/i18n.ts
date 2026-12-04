@@ -7,6 +7,9 @@ export const UI_LANGS: { id: UiLang; label: string }[] = [
 const KEY = "li_ui_lang";
 const DICT: Record<string, Record<string, string>> = {
  "hi": {
+ "Scholar Courses": "उलमा के कोर्स",
+ "Seerah Timeline": "सीरत टाइमलाइन",
+ "Kids Stories": "बच्चों की कहानियाँ",
  "Simple Answers": "सरल जवाब",
  "Read the Qur'an": "क़ुरआन पढ़ना सीखें",
  "Flashcards": "फ़्लैशकार्ड",
@@ -53,6 +56,9 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "और"
  },
  "te": {
+ "Scholar Courses": "ఉలమా కోర్సులు",
+ "Seerah Timeline": "సీరత్ కాలరేఖ",
+ "Kids Stories": "పిల్లల కథలు",
  "Simple Answers": "సులభ సమాధానాలు",
  "Read the Qur'an": "ఖుర్ఆన్ చదవడం నేర్చుకోండి",
  "Flashcards": "ఫ్లాష్‌కార్డ్‌లు",
@@ -99,6 +105,9 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "మరిన్ని"
  },
  "ur": {
+ "Scholar Courses": "علماء کے کورس",
+ "Seerah Timeline": "سیرت ٹائم لائن",
+ "Kids Stories": "بچوں کی کہانیاں",
  "Simple Answers": "آسان جوابات",
  "Read the Qur'an": "قرآن پڑھنا سیکھیں",
  "Flashcards": "فلیش کارڈز",
@@ -145,6 +154,9 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "مزید"
  },
  "ar": {
+ "Scholar Courses": "دورات العلماء",
+ "Seerah Timeline": "الخط الزمني للسيرة",
+ "Kids Stories": "قصص الأطفال",
  "Simple Answers": "إجابات مبسّطة",
  "Read the Qur'an": "تعلّم قراءة القرآن",
  "Flashcards": "بطاقات المراجعة",

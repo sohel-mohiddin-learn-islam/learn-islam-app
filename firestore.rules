@@ -26,6 +26,22 @@ service cloud.firestore {
       }
     }
 
+    // Courses by scholars: only scholars create; the scholar manages lessons; each student keeps their own progress
+    match /courses/{cid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && isScholar() && request.resource.data.hostId == request.auth.uid;
+      allow update, delete: if signedIn() && (resource.data.hostId == request.auth.uid || isAdmin());
+      match /lessons/{lid} {
+        allow read: if signedIn();
+        allow write: if signedIn() && (get(/databases/$(database)/documents/courses/$(cid)).data.hostId == request.auth.uid || isAdmin());
+      }
+      match /students/{suid} {
+        allow read: if signedIn() && (request.auth.uid == suid || isAdmin()
+                    || get(/databases/$(database)/documents/courses/$(cid)).data.hostId == request.auth.uid);
+        allow create, update, delete: if signedIn() && request.auth.uid == suid;
+      }
+    }
+
     // Scholar invitations: sent by the admin; only the invited person can read and answer theirs
     match /scholarInvites/{iuid} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == iuid);
