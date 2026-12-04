@@ -82,6 +82,7 @@ const Names = lazy(() => import("@/pages/Names"));
 const Inheritance = lazy(() => import("@/pages/Inheritance"));
 const Events = lazy(() => import("@/pages/Events"));
 const Scholars = lazy(() => import("@/pages/Scholars"));
+const ScholarProfile = lazy(() => import("@/pages/ScholarProfile"));
 const Invites = lazy(() => import("@/pages/Invites"));
 const Memorize = lazy(() => import("@/pages/Memorize"));
 const Deeds = lazy(() => import("@/pages/Deeds"));
@@ -183,6 +184,7 @@ function Router() {
           <Route path="/login" component={Login}/>
           <Route path="/account" component={Account}/>
           <Route path="/user/:uid" component={UserProfile}/>
+          <Route path="/scholar/:uid" component={ScholarProfile}/>
           <Route path="/settings" component={Settings}/>
           <Route path="/messages" component={Messages}/>
           <Route path="/chat/:uid/info" component={ChatInfo}/>

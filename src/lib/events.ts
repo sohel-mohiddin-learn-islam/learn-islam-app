@@ -10,6 +10,9 @@ async function approvedAll(): Promise<EventItem[]> { return mapE(await getDocs(q
 export async function upcomingEvents(): Promise<EventItem[]> { return (await approvedAll()).filter((e) => e.endAt >= Date.now()).sort((a, b) => a.startAt - b.startAt); }
 /** Finished sessions, newest first. */
 export async function pastEvents(): Promise<EventItem[]> { return (await approvedAll()).filter((e) => e.endAt < Date.now()).sort((a, b) => b.startAt - a.startAt).slice(0, 60); }
+/** Approved sessions hosted by one person (two equality filters, so no index needed). */
+export async function hostEvents(uid: string): Promise<EventItem[]> { return mapE(await getDocs(query(collection(db, "events"), where("hostId", "==", uid), where("status", "==", "approved"), limit(60)))); }
+export async function getScholar(uid: string): Promise<Scholar | null> { try { const d = await getDoc(doc(db, "scholars", uid)); return d.exists() ? (d.data() as Scholar) : null; } catch { return null; } }
 export const setRecording = (id: string, url: string) => updateDoc(doc(db, "events", id), { recordingUrl: url });
 
 /* ---------- Q&A inside a session ---------- */
