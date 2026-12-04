@@ -31,6 +31,7 @@ export default function LivePlayer() {
     setErr(""); setState("connecting");
     try {
       const { token, url } = await authedPost("/live/token", { eventId: id, publish });
+      if (!token || !url) throw new Error("not set up: the live server is not ready yet");
       const lk = (lkRef.current = await import("livekit-client"));
       const room = new lk.Room({
         adaptiveStream: true, dynacast: true,
