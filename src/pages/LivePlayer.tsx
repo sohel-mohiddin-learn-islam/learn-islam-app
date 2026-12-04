@@ -31,7 +31,7 @@ export default function LivePlayer() {
     setErr(""); setState("connecting");
     try {
       const { token, url } = await authedPost("/live/token", { eventId: id, publish });
-      if (!token || !url) throw new Error("not set up: the live server is not ready yet");
+      if (!token || !url) throw new Error("NOTOKEN");
       const lk = (lkRef.current = await import("livekit-client"));
       const room = new lk.Room({
         adaptiveStream: true, dynacast: true,
@@ -61,7 +61,7 @@ export default function LivePlayer() {
     } catch (e: any) {
       setState("idle");
       const m = String(e?.message || "");
-      setErr(m.includes("not set up") ? "Live streaming is not switched on yet." : /permission|denied|NotAllowed/i.test(m) ? "Allow the camera and microphone for Learn Islam in your phone settings." : m || "Could not connect. Check your internet and try again.");
+      setErr(m === "NOTOKEN" ? "The server did not send a live token. The Worker code is old or was not deployed." : m.includes("not set up yet") ? "The Worker is missing LIVEKIT_URL, LIVEKIT_API_KEY or LIVEKIT_API_SECRET." : /Please sign in|401/.test(m) ? "Please sign in again." : /Only the host/.test(m) ? m : /permission|denied|NotAllowed/i.test(m) ? "Allow the camera and microphone for Learn Islam in your phone settings." : m || "Could not connect. Check your internet and try again.");
     }
   };
   const stop = async () => { try { roomRef.current?.disconnect(); } catch { /* */ } if (host) await setLiveNow(id, false).catch(() => {}); setState("ended"); };
