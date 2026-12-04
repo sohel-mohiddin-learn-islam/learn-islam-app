@@ -1,6 +1,8 @@
 package com.sohel.learnislam;
 
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
+import android.webkit.JavascriptInterface;
 import android.os.Bundle;
 
 import com.getcapacitor.BridgeActivity;
@@ -15,6 +17,21 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ScreenSecurePlugin.class);
         registerPlugin(PrayerWidgetPlugin.class);
         super.onCreate(savedInstanceState);
+        try {
+            // lets the live screen keep the phone upright while broadcasting
+            getBridge().getWebView().addJavascriptInterface(new Object() {
+                @JavascriptInterface
+                public void lock(final boolean on) {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                        }
+                    });
+                }
+            }, "LiOrient");
+        } catch (Exception ignored) {
+        }
     }
 
     /**

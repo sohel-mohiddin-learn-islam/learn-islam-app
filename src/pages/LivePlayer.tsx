@@ -20,7 +20,8 @@ export default function LivePlayer() {
   const roomRef = useRef<any>(null), lkRef = useRef<LK | null>(null), boxRef = useRef<HTMLDivElement>(null), audioBox = useRef<HTMLDivElement>(null);
   useEffect(() => { getEvent(id).then(setEv).catch(() => setEv(null)); }, [id]);
   const host = !!user && ev?.hostId === user.uid;
-  useEffect(() => () => { try { roomRef.current?.disconnect(); } catch { /* */ } }, []);
+  const lockUp = (on: boolean) => { try { (window as any).LiOrient?.lock(on); } catch { /* */ } };
+  useEffect(() => () => { lockUp(false); try { roomRef.current?.disconnect(); } catch { /* */ } }, []);
 
   const attach = (track: any) => {
     if (track.kind === "video" && boxRef.current) { boxRef.current.innerHTML = ""; const el = track.attach() as HTMLVideoElement; el.setAttribute("playsinline", "true"); el.style.cssText = "width:100%;height:100%;object-fit:contain;background:#000"; boxRef.current.appendChild(el); }
@@ -47,9 +48,10 @@ export default function LivePlayer() {
       await room.connect(url, token);
       count();
       if (publish) {
+        lockUp(true);
         await room.localParticipant.setMicrophoneEnabled(true);
         const pub = await room.localParticipant.setCameraEnabled(true);
-        if (pub?.track && boxRef.current) { const el = pub.track.attach() as HTMLVideoElement; el.setAttribute("playsinline", "true"); el.muted = true; el.style.cssText = "width:100%;height:100%;object-fit:contain;background:#000"; boxRef.current.innerHTML = ""; boxRef.current.appendChild(el); }
+        if (pub?.track && boxRef.current) { const el = pub.track.attach() as HTMLVideoElement; el.setAttribute("playsinline", "true"); el.muted = true; el.style.cssText = "width:100%;height:100%;object-fit:contain;background:#000"; el.className = "li-self"; boxRef.current.innerHTML = ""; boxRef.current.appendChild(el); }
         await setLiveNow(id, true).catch(() => {});
         setState("live");
       } else {
@@ -64,8 +66,15 @@ export default function LivePlayer() {
       setErr(m === "NOTOKEN" ? "The server did not send a live token. The Worker code is old or was not deployed." : m.includes("not set up yet") ? "The Worker is missing LIVEKIT_URL, LIVEKIT_API_KEY or LIVEKIT_API_SECRET." : /Please sign in|401/.test(m) ? "Please sign in again." : /Only the host/.test(m) ? m : /permission|denied|NotAllowed/i.test(m) ? "Allow the camera and microphone for Learn Islam in your phone settings." : m || "Could not connect. Check your internet and try again.");
     }
   };
-  const stop = async () => { try { roomRef.current?.disconnect(); } catch { /* */ } if (host) await setLiveNow(id, false).catch(() => {}); setState("ended"); };
-  const flip = async () => { try { const lk = lkRef.current!; const next = !front; await roomRef.current.localParticipant.setCameraEnabled(false); await roomRef.current.localParticipant.setCameraEnabled(true, { facingMode: next ? "user" : "environment", resolution: lk.VideoPresets.h720.resolution }); setFront(next); const p = roomRef.current.localParticipant.getTrackPublication("camera"); if (p?.track && boxRef.current) { boxRef.current.innerHTML = ""; const el = p.track.attach() as HTMLVideoElement; el.muted = true; el.setAttribute("playsinline", "true"); el.style.cssText = "width:100%;height:100%;object-fit:contain;background:#000"; boxRef.current.appendChild(el); } } catch { /* */ } };
+  const stop = async () => { lockUp(false); try { roomRef.current?.disconnect(); } catch { /* */ } if (host) await setLiveNow(id, false).catch(() => {}); setState("ended"); };
+  const flip = async () => {
+    try {
+      const lk = lkRef.current!, next = !front;
+      const pub = roomRef.current.localParticipant.getTrackPublication(lk.Track.Source.Camera);
+      await (pub?.track as any)?.restartTrack({ facingMode: next ? "user" : "environment", resolution: lk.VideoPresets.h720.resolution });
+      setFront(next);
+    } catch { setErr("Could not switch the camera on this phone."); }
+  };
   const toggleMic = async () => { await roomRef.current?.localParticipant.setMicrophoneEnabled(!mic).catch(() => {}); setMic(!mic); };
   const toggleCam = async () => { await roomRef.current?.localParticipant.setCameraEnabled(!cam).catch(() => {}); setCam(!cam); };
 
@@ -75,7 +84,7 @@ export default function LivePlayer() {
   return (
     <Shell title={ev.title}>
       <div className="relative rounded-2xl overflow-hidden bg-black aspect-video mb-3 border border-white/10">
-        <div ref={boxRef} className="absolute inset-0" />
+        <div ref={boxRef} className={`absolute inset-0 ${front ? "[&_.li-self]:[transform:scaleX(-1)]" : ""}`} />
         <div ref={audioBox} className="hidden" />
         {state === "live" && <span className="absolute top-2 left-2 rounded-full bg-red-500 text-white text-xs font-bold px-2.5 py-1">● LIVE</span>}
         {running && <span className="absolute top-2 right-2 rounded-full bg-black/60 text-white text-xs px-2.5 py-1">👁 {viewers + (host ? 0 : 1)}</span>}
