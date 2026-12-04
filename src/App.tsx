@@ -16,6 +16,8 @@ import { Layout } from "@/components/Layout";
 const Home = lazy(() => import("@/pages/Home"));
 const Prophets = lazy(() => import("@/pages/Prophets"));
 const QuranValues = lazy(() => import("@/pages/QuranValues"));
+const Learn = lazy(() => import("@/pages/Learn"));
+const Lesson = lazy(() => import("@/pages/Lesson"));
 const KidsZone = lazy(() => import("@/pages/KidsZone"));
 const PrayerGuide = lazy(() => import("@/pages/PrayerGuide"));
 const Hadiths = lazy(() => import("@/pages/Hadiths"));
@@ -138,6 +140,8 @@ function Router() {
           <Route path="/prophets" component={Prophets}/>
           <Route path="/quran-values" component={QuranValues}/>
           <Route path="/kids" component={KidsZone}/>
+          <Route path="/learn" component={Learn}/>
+          <Route path="/learn/:id" component={Lesson}/>
           <Route path="/prayer-guide" component={PrayerGuide}/>
           <Route path="/hadiths" component={Hadiths}/>
           <Route path="/duas" component={Duas}/>

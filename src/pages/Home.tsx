@@ -13,6 +13,7 @@ import { usePrefs } from "@/lib/prefs";
 import { setJumuahReminder, setRamadanReminders, setAyahReminders } from "@/lib/reminders";
 
 const features = [
+  { href: "/learn", icon: GraduationCap, label: "Learn Islam Path", color: "bg-emerald-700", cat: "Learn" },
   { href: "/prophets", icon: BookOpen, label: "Prophet Stories", color: "bg-emerald-800", cat: "Learn" },
   { href: "/surahs", icon: BookText, label: "Qur'an", color: "bg-emerald-700", cat: "Qur'an" },
   { href: "/hadiths", icon: Scroll, label: "Hadith", color: "bg-emerald-800", cat: "Learn" },

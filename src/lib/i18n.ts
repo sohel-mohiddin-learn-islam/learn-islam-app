@@ -7,6 +7,7 @@ export const UI_LANGS: { id: UiLang; label: string }[] = [
 const KEY = "li_ui_lang";
 const DICT: Record<string, Record<string, string>> = {
  "hi": {
+ "Learn Islam Path": "इस्लाम सीखें (कोर्स)",
  "Events & Live": "कार्यक्रम और लाइव",
  "Our Scholars": "हमारे उलमा",
  "Invite Friends": "दोस्तों को बुलाएँ",
@@ -49,6 +50,7 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "और"
  },
  "te": {
+ "Learn Islam Path": "ఇస్లాం నేర్చుకోండి (కోర్సు)",
  "Events & Live": "కార్యక్రమాలు & లైవ్",
  "Our Scholars": "మా ఉలమా",
  "Invite Friends": "స్నేహితులను ఆహ్వానించండి",
@@ -91,6 +93,7 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "మరిన్ని"
  },
  "ur": {
+ "Learn Islam Path": "اسلام سیکھیں (کورس)",
  "Events & Live": "پروگرام اور لائیو",
  "Our Scholars": "ہمارے علماء",
  "Invite Friends": "دوستوں کو مدعو کریں",
@@ -133,6 +136,7 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "مزید"
  },
  "ar": {
+ "Learn Islam Path": "تعلّم الإسلام (مسار)",
  "Events & Live": "الفعاليات والبث",
  "Our Scholars": "علماؤنا",
  "Invite Friends": "ادعُ أصدقاءك",
