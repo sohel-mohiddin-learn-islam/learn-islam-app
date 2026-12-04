@@ -1,3 +1,4 @@
+import { ExplainButton } from "@/components/Explain";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowLeft, ChevronRight, Loader2 } from "lucide-react";
@@ -199,6 +200,7 @@ function HadithCard({ h, book, lang, tx, onShare, note }: { h: Had; book: Book; 
       {(h.grade || h.ref) && (
         <p className="text-xs text-muted-foreground mt-3">{h.grade && <>{tx.grade}: {h.grade}. </>}{h.ref}</p>
       )}
+      <div className="mt-3 text-sm"><ExplainButton mode="hadith" text={h.text} refText={`${book.name} ${h.n || ""}`.trim()} /></div>
     </div>
   );
 }

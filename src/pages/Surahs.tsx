@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { BookOpen, Search } from 'lucide-react';
 import { useSpeech } from '@/hooks/useSpeech';
 import { AudioButton } from '@/components/AudioButton';
+import { ExplainButton } from '@/components/Explain';
 import { IslamicDivider } from '@/components/IslamicDivider';
 import OfflineBar from '@/components/OfflineBar';
 import { cachedJson } from '@/lib/offline';
@@ -360,6 +361,7 @@ export default function Surahs() {
                       <div className="flex gap-4 mt-2 text-xs text-primary">
                         <button onClick={() => recite(vi)}>▶ Play from here</button>
                         <button onClick={() => setCard({ arabic: verse.arabic, text: verse.english, source: `Qur'an ${selectedNumber}:${verse.number}` })}>🖼 Picture</button>
+                        <ExplainButton mode="ayah" text={verse.english} refText={`Qur'an ${selectedNumber}:${verse.number}`} />
                       </div>
                     </div>
                   </div>

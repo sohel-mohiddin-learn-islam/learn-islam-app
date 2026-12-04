@@ -7,6 +7,9 @@ export const UI_LANGS: { id: UiLang; label: string }[] = [
 const KEY = "li_ui_lang";
 const DICT: Record<string, Record<string, string>> = {
  "hi": {
+ "Simple Answers": "सरल जवाब",
+ "Read the Qur'an": "क़ुरआन पढ़ना सीखें",
+ "Flashcards": "फ़्लैशकार्ड",
  "Learn Islam Path": "इस्लाम सीखें (कोर्स)",
  "Events & Live": "कार्यक्रम और लाइव",
  "Our Scholars": "हमारे उलमा",
@@ -50,6 +53,9 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "और"
  },
  "te": {
+ "Simple Answers": "సులభ సమాధానాలు",
+ "Read the Qur'an": "ఖుర్ఆన్ చదవడం నేర్చుకోండి",
+ "Flashcards": "ఫ్లాష్‌కార్డ్‌లు",
  "Learn Islam Path": "ఇస్లాం నేర్చుకోండి (కోర్సు)",
  "Events & Live": "కార్యక్రమాలు & లైవ్",
  "Our Scholars": "మా ఉలమా",
@@ -93,6 +99,9 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "మరిన్ని"
  },
  "ur": {
+ "Simple Answers": "آسان جوابات",
+ "Read the Qur'an": "قرآن پڑھنا سیکھیں",
+ "Flashcards": "فلیش کارڈز",
  "Learn Islam Path": "اسلام سیکھیں (کورس)",
  "Events & Live": "پروگرام اور لائیو",
  "Our Scholars": "ہمارے علماء",
@@ -136,6 +145,9 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "مزید"
  },
  "ar": {
+ "Simple Answers": "إجابات مبسّطة",
+ "Read the Qur'an": "تعلّم قراءة القرآن",
+ "Flashcards": "بطاقات المراجعة",
  "Learn Islam Path": "تعلّم الإسلام (مسار)",
  "Events & Live": "الفعاليات والبث",
  "Our Scholars": "علماؤنا",

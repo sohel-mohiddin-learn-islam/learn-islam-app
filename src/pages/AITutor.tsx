@@ -23,7 +23,7 @@ function splitParts(t: string) {
 }
 
 /** Find Qur'an references like 2:255 or "Surah Al-Baqarah 2:255" in text. */
-function findAyat(t: string): string[] {
+export function findAyat(t: string): string[] {
   const out = new Set<string>();
   const re = /\b(\d{1,3}):(\d{1,3})(?:-\d+)?\b/g;
   let m;
@@ -34,7 +34,7 @@ function findAyat(t: string): string[] {
 }
 
 const ayahCache = new Map<string, { ar: string; en: string; name: string } | null>();
-function VerifiedAyah({ refKey }: { refKey: string }) {
+export function VerifiedAyah({ refKey }: { refKey: string }) {
   const [d, setD] = useState<{ ar: string; en: string; name: string } | null | undefined>(ayahCache.get(refKey));
   useEffect(() => {
     if (ayahCache.has(refKey)) return;

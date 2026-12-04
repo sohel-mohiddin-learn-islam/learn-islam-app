@@ -44,6 +44,10 @@ export default function Learn() {
         </Link>
       ) : <Card className="text-center"><p className="text-3xl">🎉</p><p className="font-bold mt-1">You finished every lesson, MashaAllah!</p><p className="text-sm text-white/60">Revise with the Daily Quiz and flashcards.</p></Card>}
 
+      <div className="grid grid-cols-2 gap-2 mb-4">
+        {([["/samjhao", "💡", "Simple answers", "Ask in your words"], ["/read-quran", "📖", "Read the Qur'an", "Marks, tajweed, words"], ["/flashcards", "🃏", "Flashcards", "Remember with spaced review"], ["/daily-quiz", "❓", "Daily quiz", "5 questions a day"]] as const).map(([h, i, t, d]) => <Link key={h} href={h} className="rounded-2xl bg-white/[0.06] border border-white/10 p-3"><p className="text-xl">{i}</p><p className="font-semibold text-sm mt-0.5">{t}</p><p className="text-[11px] text-white/50">{d}</p></Link>)}
+      </div>
+
       {LEVELS.map((lv) => {
         const ls = LESSONS.filter((l) => l.level === lv.n), d = ls.filter((l) => s.done[l.id]).length;
         return (

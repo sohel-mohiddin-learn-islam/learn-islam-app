@@ -76,6 +76,38 @@ async function ask(req, env) {
   return json({ answer: out.response || "" , uid });
 }
 
+// ---- Simple explanations for learners (ayah, hadith, or a question) ----
+async function explain(req, env) {
+  const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+  let uid;
+  try { uid = (await verifyIdToken(auth, env)).user_id; } catch { return json({ error: "Please sign in." }, 401); }
+  if (limited(`ex:${uid}`, 20, 60_000)) return json({ error: "Too many requests. Please wait a minute." }, 429);
+  const b = await req.json();
+  const mode = ["ayah", "hadith", "ask"].includes(b.mode) ? b.mode : "ask";
+  const level = ["kid", "student", "detail"].includes(b.level) ? b.level : "student";
+  const lang = ["en", "hi", "te"].includes(b.lang) ? b.lang : "en";
+  const text = String(b.text || b.question || "").slice(0, 1800).trim();
+  if (text.length < 3) return json({ error: "Nothing to explain." }, 400);
+  const LV = { kid: "Write for a 10-year-old: 4 to 6 short, very simple sentences and one small everyday example.", student: "Write clearly for a school or college student: about 120 to 180 words and one example.", detail: "Write in more depth: up to 300 words with background, context, the meaning of key Arabic words, and the different scholarly views if there are any." }[level];
+  const LG = { en: "Use simple English.", hi: "Write in Hinglish: Hindi/Urdu written in English (Roman) letters, the way people type on WhatsApp. Keep Arabic terms (Allah, salah, zakat, Rasulullah ﷺ).", te: "Write in Roman Telugu: simple Telugu in English letters, as people type on WhatsApp. Keep Arabic terms (Allah, salah, zakat, Rasulullah ﷺ)." }[lang];
+  const FORMAT = mode === "ask"
+    ? "Use exactly these headings:\n## Answer\n## Where this comes from\n## When to ask a scholar"
+    : "Use exactly these headings:\n## In simple words\n## What we learn\n## Remember";
+  const SYS = `You are a careful, kind Islamic studies teacher for beginners.
+Rules you must follow:
+- For a Qur'an verse or hadith, explain ONLY the text you are given plus well-known, widely agreed background. Never invent a hadith, a quotation, a chain of narrators or a verse number. If you are not sure, say you are not sure.
+- You are not a mufti. Never give a fatwa. For halal/haram, personal rulings, divorce, inheritance, medicine or a person's own situation: explain the general idea, say that scholars may differ, and tell the user to ask a qualified scholar.
+- Mention differences between schools neutrally and politely. Never attack any group.
+- Say "Prophet Muhammad ﷺ" and "Allah" with respect.
+- Under "Where this comes from" (ask mode) only name a source if you are confident (for example a surah and verse, or a well-known hadith collection). Otherwise write that the user should check with a scholar.
+${LV}
+${LG}
+${FORMAT}`;
+  const user = mode === "ask" ? `Question: ${text}` : `${mode === "ayah" ? "Qur'an verse" : "Hadith"}${b.ref ? ` (${String(b.ref).slice(0, 80)})` : ""}:\n${text}`;
+  const out = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", { messages: [{ role: "system", content: SYS }, { role: "user", content: user }], max_tokens: level === "detail" ? 1100 : 700, temperature: 0.3 });
+  return json({ answer: String(out.response || "").trim() });
+}
+
 // ---- Roman Hindi translation of hadith text ----
 async function translate(req, env) {
   const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
@@ -382,6 +414,7 @@ export default {
     const path = new URL(req.url).pathname;
     try {
       if (path === "/ask") return await ask(req, env);
+      if (path === "/explain") return await explain(req, env);
       if (path === "/translate") return await translate(req, env);
       if (path === "/pay/create") return await payCreate(req, env);
       if (path === "/pay/status") return await payStatus(req, env);

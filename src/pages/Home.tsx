@@ -14,6 +14,9 @@ import { setJumuahReminder, setRamadanReminders, setAyahReminders } from "@/lib/
 
 const features = [
   { href: "/learn", icon: GraduationCap, label: "Learn Islam Path", color: "bg-emerald-700", cat: "Learn" },
+  { href: "/samjhao", icon: Lightbulb, label: "Simple Answers", color: "bg-emerald-800", cat: "Learn" },
+  { href: "/read-quran", icon: BookText, label: "Read the Qur'an", color: "bg-emerald-700", cat: "Qur'an" },
+  { href: "/flashcards", icon: Brain, label: "Flashcards", color: "bg-emerald-800", cat: "Learn" },
   { href: "/prophets", icon: BookOpen, label: "Prophet Stories", color: "bg-emerald-800", cat: "Learn" },
   { href: "/surahs", icon: BookText, label: "Qur'an", color: "bg-emerald-700", cat: "Qur'an" },
   { href: "/hadiths", icon: Scroll, label: "Hadith", color: "bg-emerald-800", cat: "Learn" },
