@@ -12,7 +12,6 @@ export function QABox({ e, past }: { e: EventItem; past: boolean }) {
   const { user } = useAuth();
   const [list, setList] = useState<QA[] | null>(null), [text, setText] = useState(""), [ans, setAns] = useState<Record<string, string>>({}), [err, setErr] = useState("");
   const load = () => getQA(e.id).then(setList).catch(() => setList([]));
-  useEffect(() => { if (tab === "past" && past === null) pastEvents().then(setPast).catch(() => setPast([])); }, [tab]);
   useEffect(() => { load(); }, [e.id]);
   const host = user?.uid === e.hostId;
   const ask = async () => { if (!user || text.trim().length < 3) return; setErr(""); try { await askInSession(e.id, user.uid, user.displayName || "User", text); setText(""); load(); } catch (x: any) { setErr(x?.message?.startsWith("Please") || x?.message?.startsWith("You are") ? x.message : "Could not send."); } };
@@ -40,6 +39,7 @@ export default function Events() {
   const [past, setPast] = useState<EventItem[] | null>(null), [tab, setTab] = useState<"live" | "soon" | "past" | "add">("soon"), [rem, setRem] = useLocal<string[]>("li_event_rem", []), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
   const [f, setF] = useState({ kind: "masjid" as "live" | "masjid", title: "", desc: "", date: "", time: "", mins: "90", place: "", link: "" });
   const load = () => { upcomingEvents().then(setList).catch(() => setList([])); if (user) myEvents(user.uid).then(setMine).catch(() => {}); };
+  useEffect(() => { if (tab === "past" && past === null) pastEvents().then(setPast).catch(() => setPast([])); }, [tab]);
   useEffect(() => { load(); if (user) isScholar(user.uid).then(setScholar); }, [user?.uid]);
   const now = Date.now();
   const remind = async (e: EventItem) => {
@@ -82,7 +82,7 @@ export default function Events() {
       {msg && <p className="rounded-xl bg-white/10 text-sm px-3 py-2 mb-3">{msg}</p>}
       {tab === "live" && <>{list === null && <p className="text-white/60">Loading…</p>}{list && list.filter((e) => e.startAt <= now).length === 0 && <p className="text-white/60 text-center py-6">Nothing is live right now. See Upcoming.</p>}{list?.filter((e) => e.startAt <= now).map((e) => <Item key={e.id} e={e} />)}</>}
       {tab === "past" && <>{past === null && <p className="text-white/60">Loading…</p>}{past?.length === 0 && <p className="text-white/60 text-center py-6">No past sessions yet.</p>}{past?.map((e) => <Item key={e.id} e={e} old />)}</>}
-      {tab === "soon" && <>{list === null && <p className="text-white/60">Loading…</p>}{list?.length === 0 && <p className="text-white/60 text-center py-6">No events yet.</p>}{list?.filter((e) => e.startAt > now).map((e) => <Item key={e.id} e={e} />)}
+      {tab === "soon" && <>{list === null && <p className="text-white/60">Loading…</p>}{list?.length === 0 && <p className="text-white/60 text-center py-6">No events yet.</p>}{list?.map((e) => <Item key={e.id} e={e} />)}
         {mine.some((m) => m.status === "pending") && <><p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-4 px-1">Waiting for approval</p>{mine.filter((m) => m.status === "pending").map((e) => <Item key={e.id} e={e} own />)}</>}</>}
       {tab === "add" && <Card>
         <div className="flex gap-2 mb-2">{([["masjid", "🕌 At a masjid"], ["live", "🎙️ Live online"]] as const).map(([k, l]) => <button key={k} onClick={() => setF({ ...f, kind: k })} className={`flex-1 rounded-full py-2 text-sm ${f.kind === k ? "bg-white text-black font-semibold" : "bg-white/10"}`}>{l}</button>)}</div>
