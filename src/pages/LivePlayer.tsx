@@ -3,7 +3,7 @@ import { useRoute, useLocation } from "wouter";
 import Shell, { Btn, Card } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { authedPost } from "@/lib/ads";
-import { getEvent, lowerHand, raiseHand, sendChat, setChatOff, setLiveNow, type EventItem } from "@/lib/events";
+import { getEvent, grantSpeak, notifyFollowers, lowerHand, raiseHand, sendChat, setChatOff, setLiveNow, type EventItem } from "@/lib/events";
 import { shareContent } from "@/lib/share";
 import { ChatTab, HandsTab, PollTab, useLiveData } from "@/components/LiveExtras";
 import { QABox } from "@/pages/Events";
@@ -23,6 +23,7 @@ export default function LivePlayer() {
   const [state, setState] = useState<"idle" | "connecting" | "live" | "waiting" | "ended">("idle");
   const [err, setErr] = useState(""), [viewers, setViewers] = useState(0), [mic, setMic] = useState(true), [cam, setCam] = useState(true), [front, setFront] = useState(true);
   const [big, setBig] = useState(false), [tab, setTab] = useState<"chat" | "qa" | "hands" | "poll" | "people">("chat"), [people, setPeople] = useState<string[]>([]), [floats, setFloats] = useState<{ k: number; e: string; x: number }[]>([]), [chatOff, setChatOffS] = useState(false);
+  const [canSpeak, setCanSpeak] = useState(false), [speaking, setSpeaking] = useState(false), [speakers, setSpeakers] = useState<string[]>([]), [names, setNames] = useState<Record<string, string>>({});
   const lastReact = useRef(0), wake = useRef<any>(null);
   const addFloat = (e: string) => { const k = Date.now() + Math.random(); setFloats((f) => [...f.slice(-14), { k, e, x: 8 + Math.random() * 80 }]); setTimeout(() => setFloats((f) => f.filter((x) => x.k !== k)), 2600); };
   const data = useLiveData(id, addFloat);
@@ -49,9 +50,16 @@ export default function LivePlayer() {
         publishDefaults: { simulcast: true, videoSimulcastLayers: [lk.VideoPresets.h360, lk.VideoPresets.h216], videoEncoding: { maxBitrate: 1_400_000, maxFramerate: 30 }, dtx: true, red: true },
       });
       roomRef.current = room;
-      const count = () => { setViewers(Math.max(0, room.numParticipants - 1)); setPeople(Array.from(room.remoteParticipants.values()).map((p: any) => p.name || "User")); };
+      const count = () => { setViewers(Math.max(0, room.numParticipants - 1)); setPeople(Array.from(room.remoteParticipants.values()).map((p: any) => p.name || "User")); setNames(Object.fromEntries(Array.from(room.remoteParticipants.values()).map((p: any) => [p.identity, p.name || "User"]))); setSpeakers((s) => s.filter((x) => room.remoteParticipants.has(x))); };
       try { wake.current = await (navigator as any).wakeLock?.request("screen"); } catch { /* */ }
       room.on(lk.RoomEvent.ParticipantConnected, count).on(lk.RoomEvent.ParticipantDisconnected, count);
+      room.on(lk.RoomEvent.ParticipantPermissionsChanged, (_prev: any, p: any) => {
+        if (p.identity === room.localParticipant.identity) {
+          const can = !!room.localParticipant.permissions?.canPublish && !publish;
+          setCanSpeak(can);
+          if (!can) { setSpeaking(false); if (!publish) room.localParticipant.setMicrophoneEnabled(false).catch(() => {}); }
+        } else setSpeakers((s) => (p.permissions?.canPublish && p.identity !== ev?.hostId ? Array.from(new Set([...s, p.identity])) : s.filter((x) => x !== p.identity)));
+      });
       room.on(lk.RoomEvent.TrackSubscribed, (t: any) => { attach(t); setState("live"); });
       room.on(lk.RoomEvent.TrackUnsubscribed, (t: any) => { try { t.detach().forEach((e: HTMLElement) => e.remove()); } catch { /* */ } if (!publish && t.kind === "video") setState("waiting"); });
       room.on(lk.RoomEvent.Disconnected, () => setState((s) => (s === "idle" ? s : "ended")));
@@ -63,6 +71,7 @@ export default function LivePlayer() {
         const pub = await room.localParticipant.setCameraEnabled(true);
         if (pub?.track && boxRef.current) { const el = pub.track.attach() as HTMLVideoElement; el.setAttribute("playsinline", "true"); el.muted = true; el.style.cssText = "width:100%;height:100%;object-fit:contain;background:#000"; el.className = "li-self"; boxRef.current.innerHTML = ""; boxRef.current.appendChild(el); }
         await setLiveNow(id, true).catch(() => {});
+        try { if (!localStorage.getItem("li_ln_" + id)) { localStorage.setItem("li_ln_" + id, "1"); notifyFollowers(uid, `🔴 ${uname} is live now`, ev?.title || "Live session", `/live/${id}`); } } catch { /* */ }
         setState("live");
       } else {
         await room.startAudio().catch(() => {});
@@ -89,6 +98,12 @@ export default function LivePlayer() {
   const toggleCam = async () => { await roomRef.current?.localParticipant.setCameraEnabled(!cam).catch(() => {}); setCam(!cam); };
 
   const uid = user?.uid || "", uname = user?.displayName || "User";
+  const grant = async (who: string, allow: boolean) => {
+    setErr("");
+    try { await grantSpeak(id, who, allow); if (allow) lowerHand(id, who).catch(() => {}); setSpeakers((s) => (allow ? Array.from(new Set([...s, who])) : s.filter((x) => x !== who))); }
+    catch (e: any) { setErr(/not found|not in/i.test(String(e?.message)) ? "That person is not in the live session right now." : String(e?.message || "Could not change the mic. Is the Worker updated?")); }
+  };
+  const toggleSpeak = async () => { try { await roomRef.current?.localParticipant.setMicrophoneEnabled(!speaking); setSpeaking(!speaking); } catch { setErr("Allow the microphone for Learn Islam in your phone settings."); } };
   const myHand = data.hands.some((h) => h.uid === uid);
   const react = (e: string) => { if (!user || Date.now() - lastReact.current < 1200) return; lastReact.current = Date.now(); addFloat(e); sendChat(id, uid, uname, e, "react").catch(() => {}); };
   const toggleHand = () => (myHand ? lowerHand(id, uid) : raiseHand(id, uid, uname)).catch(() => {});
@@ -136,12 +151,13 @@ export default function LivePlayer() {
           <label className="flex items-center gap-2 text-sm text-white/70 mb-3"><input type="checkbox" checked={chatOff} onChange={(e) => { setChatOffS(e.target.checked); setChatOff(id, e.target.checked).catch(() => {}); }} /> Turn chat off for viewers</label></>
         : <><Btn onClick={() => join(true)} className="w-full mb-2">{state === "ended" ? "Go live again" : "🔴 Go live now"}</Btn><p className="text-xs text-white/50 mb-3">Tips for good quality: use Wi-Fi or strong 4G, sit in a quiet place with light in front of you, and keep the phone steady.</p></>)
         : (<>{!running && state !== "ended" && <Btn onClick={() => join(false)} className="w-full mb-3">▶ Watch live</Btn>}{state === "ended" && <Btn onClick={() => join(false)} className="w-full mb-3">Rejoin</Btn>}
+          {canSpeak && <div className="rounded-2xl bg-emerald-400/15 border border-emerald-400/40 p-3 mb-3 flex items-center gap-3"><p className="text-sm flex-1">🎤 The host allowed you to speak. Everyone will hear you.</p><button onClick={toggleSpeak} className={`rounded-full px-4 py-2 text-sm font-semibold ${speaking ? "bg-red-500 text-white" : "bg-emerald-400 text-black"}`}>{speaking ? "Stop" : "Start speaking"}</button></div>}
           {running && <div className="flex items-center gap-2 mb-3">{REACTS.map((e) => <button key={e} onClick={() => react(e)} className="text-2xl rounded-full bg-white/10 w-11 h-11">{e}</button>)}<button onClick={toggleHand} className={`ml-auto rounded-full px-3 py-2 text-sm ${myHand ? "bg-amber-400 text-black font-semibold" : "bg-white/10"}`}>✋ {myHand ? "Lower" : "Raise"}</button></div>}</>)}
       <div className="flex gap-1.5 mb-2 overflow-x-auto">{TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm ${tab === k ? "bg-white text-black font-semibold" : "bg-white/10"}`}>{l}</button>)}</div>
       <Card>
         {tab === "chat" && <ChatTab eventId={id} data={data} uid={uid} name={uname} host={host} chatOff={chatOff || !!ev.chatOff} />}
         {tab === "qa" && <QABox e={ev} past={false} />}
-        {tab === "hands" && <HandsTab eventId={id} data={data} host={host} />}
+        {tab === "hands" && <HandsTab eventId={id} data={data} host={host} speakers={speakers} names={names} onGrant={grant} />}
         {tab === "poll" && <PollTab eventId={id} data={data} uid={uid} host={host} />}
         {tab === "people" && <div className="text-sm">{running ? <><p className="py-1">🎙️ {ev.hostName} <span className="text-white/45">(host)</span></p>{people.filter((n) => n !== ev.hostName).map((n, i) => <p key={i} className="py-1">👤 {n}</p>)}{people.length === 0 && <p className="text-xs text-white/45">Nobody else has joined yet.</p>}</> : <p className="text-xs text-white/45">Join the session to see who is here.</p>}</div>}
       </Card>

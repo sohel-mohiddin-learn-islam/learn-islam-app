@@ -40,6 +40,15 @@ async function sendPush(toUid: string, type: string, text?: string, route?: stri
   } catch (e: any) { try { localStorage.setItem("li_push_last", `${type}: failed ${e?.message || e}`); } catch {} }
 }
 
+/** Send one custom alert to a person's phones (used for scholar sessions). Never throws. */
+export async function pushTo(toUid: string, title: string, body: string, route: string) {
+  if (!WORKER || !auth.currentUser) return;
+  try {
+    const token = await auth.currentUser.getIdToken();
+    await fetch(`${WORKER}/push`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ toUid, title, body, route }) });
+  } catch { /* best effort */ }
+}
+
 /** Diagnostic: asks the push server to send a test alert to this user's own phones. Returns a readable result. */
 export async function testPush(): Promise<string> {
   if (!WORKER) return "Push server address is missing in this build.";

@@ -265,6 +265,38 @@ async function liveToken(req, env) {
   return json({ token, url: env.LIVEKIT_URL, host: isHost });
 }
 
+// ---- Live: the host lets a viewer speak (or takes the mic back) ----
+async function liveGrant(req, env) {
+  const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+  let claims;
+  try { claims = await verifyIdToken(auth, env); } catch { return json({ error: "Please sign in." }, 401); }
+  const uid = claims.user_id;
+  if (limited(`lg:${uid}`, 60, 60_000)) return json({ error: "Too many requests." }, 429);
+  if (!env.LIVEKIT_URL || !env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET) return json({ error: "Live streaming is not set up yet." }, 503);
+  const { eventId, who, allow } = await req.json();
+  if (!/^[A-Za-z0-9]{10,40}$/.test(String(eventId)) || !/^[A-Za-z0-9_-]{6,128}$/.test(String(who))) return json({ error: "Bad request." }, 400);
+  const sa = JSON.parse(env.FCM_SERVICE_ACCOUNT);
+  const at = await accessToken(sa);
+  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT(env)}/databases/default/documents/events/${eventId}`, { headers: { Authorization: `Bearer ${at}` } });
+  if (!r.ok) return json({ error: "Session not found." }, 404);
+  const f = (await r.json()).fields || {};
+  if (f.hostId?.stringValue !== uid) return json({ error: "Only the host can do this." }, 403);
+  const now = Math.floor(Date.now() / 1000);
+  const enc = (o) => btoa(JSON.stringify(o)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  const unsigned = `${enc({ alg: "HS256", typ: "JWT" })}.${enc({ iss: env.LIVEKIT_API_KEY, sub: uid, nbf: now - 10, exp: now + 300, video: { room: eventId, roomAdmin: true } })}`;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.LIVEKIT_API_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(unsigned)));
+  const admin = `${unsigned}.${btoa(String.fromCharCode(...sig)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_")}`;
+  const base = String(env.LIVEKIT_URL).replace(/^wss:/, "https:").replace(/^ws:/, "http:").replace(/\/$/, "");
+  const lk = await fetch(`${base}/twirp/livekit.RoomService/UpdateParticipant`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${admin}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ room: eventId, identity: String(who), permission: { can_subscribe: true, can_publish: !!allow, can_publish_data: false, can_publish_sources: ["MICROPHONE"] } }),
+  });
+  if (!lk.ok) return json({ error: lk.status === 404 ? "That person is not in the live session." : "Could not change the mic." }, lk.status === 404 ? 404 : 502);
+  return json({ ok: true });
+}
+
 // ---- FCM push ----
 async function accessToken(sa) {
   const now = Math.floor(Date.now() / 1000);
@@ -357,6 +389,7 @@ export default {
       if (path === "/pay/refund") return await payRefund(req, env);
       if (path === "/verify/grant") return await verifyGrant(req, env);
       if (path === "/turn") return await turn(req, env);
+      if (path === "/live/grant") return await liveGrant(req, env);
       if (path === "/live/token") return await liveToken(req, env);
       if (path === "/push") return await push(req, env);
       if (path === "/stt") return await stt(req, env);

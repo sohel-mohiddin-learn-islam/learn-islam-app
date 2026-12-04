@@ -4,7 +4,7 @@ import Shell, { Btn, Card, Hero, inputCls } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocal } from "@/lib/local";
 import { scheduleNote, cancelNote } from "@/lib/notify";
-import { answerInSession, askInSession, createEvent, deleteEvent, deleteQA, getQA, isScholar, myEvents, pastEvents, setRecording, upcomingEvents, type EventItem, type QA } from "@/lib/events";
+import { answerInSession, askInSession, createEvent, notifyFollowers, deleteEvent, deleteQA, getQA, isScholar, myEvents, pastEvents, setRecording, upcomingEvents, type EventItem, type QA } from "@/lib/events";
 
 const fmt = (t: number) => new Date(t).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 /** Questions from the audience, each with the host's answer shown clearly underneath. */
@@ -56,7 +56,7 @@ export default function Events() {
     if (f.kind === "live" && f.link.trim() && !/^https:\/\//i.test(f.link.trim())) return setMsg("The link must start with https://");
     if (f.kind === "masjid" && f.place.trim().length < 3) return setMsg("Add the masjid name or address.");
     setBusy(true); setMsg("");
-    try { await createEvent({ kind: f.kind, title: f.title.trim().slice(0, 100), desc: f.desc.trim().slice(0, 400), startAt: start, endAt: start + Math.max(15, parseInt(f.mins) || 90) * 60000, place: f.place.trim().slice(0, 120), link: f.link.trim().slice(0, 300), hostId: user.uid, hostName: user.displayName || "Host", status: scholar ? "approved" : "pending" }); setMsg(scholar ? "Published." : "Sent. It appears after the admin checks it."); setF({ ...f, title: "", desc: "", place: "", link: "" }); load(); setTab("soon"); }
+    try { const ref = await createEvent({ kind: f.kind, title: f.title.trim().slice(0, 100), desc: f.desc.trim().slice(0, 400), startAt: start, endAt: start + Math.max(15, parseInt(f.mins) || 90) * 60000, place: f.place.trim().slice(0, 120), link: f.link.trim().slice(0, 300), hostId: user.uid, hostName: user.displayName || "Host", status: scholar ? "approved" : "pending" }); if (scholar) notifyFollowers(user.uid, `${user.displayName || "Scholar"} planned a session`, `${f.title.trim().slice(0, 80)} · ${fmt(start)}`, f.kind === "live" ? `/live/${ref.id}` : "/events"); setMsg(scholar ? "Published." : "Sent. It appears after the admin checks it."); setF({ ...f, title: "", desc: "", place: "", link: "" }); load(); setTab("soon"); }
     catch { setMsg("Could not save. Try again."); }
     setBusy(false);
   };

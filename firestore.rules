@@ -18,6 +18,12 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == suid && get(/databases/$(database)/documents/scholarInvites/$(suid)).data.status == 'invited';
       allow update: if signedIn() && request.auth.uid == suid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bio']);
       allow delete: if signedIn() && request.auth.uid == suid;
+
+      // People who follow this scholar for session alerts: each person controls their own; the scholar can read the list
+      match /followers/{fuid} {
+        allow read: if signedIn() && (request.auth.uid == fuid || request.auth.uid == suid || isAdmin());
+        allow create, update, delete: if signedIn() && request.auth.uid == fuid;
+      }
     }
 
     // Scholar invitations: sent by the admin; only the invited person can read and answer theirs

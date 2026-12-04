@@ -1,6 +1,8 @@
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, query, setDoc, updateDoc, where } from "firebase/firestore";
 import { db } from "./firebase";
 import { guardSend } from "./safety";
+import { authedPost } from "./ads";
+import { pushTo } from "./notifications";
 
 /* ---------- events: live online sessions and masjid events ---------- */
 export type EventItem = { id: string; kind: "live" | "masjid"; title: string; desc: string; startAt: number; endAt: number; place: string; link: string; hostId: string; hostName: string; status: "pending" | "approved"; createdAt: number; recordingUrl?: string; liveNow?: boolean; chatOff?: boolean };
@@ -33,6 +35,25 @@ export async function getScholars(): Promise<Scholar[]> { return (await getDocs(
 export async function isScholar(uid: string): Promise<boolean> { try { return (await getDoc(doc(db, "scholars", uid))).exists(); } catch { return false; } }
 export const addScholar = (s: Scholar) => setDoc(doc(db, "scholars", s.uid), s);
 export const removeScholar = (uid: string) => deleteDoc(doc(db, "scholars", uid));
+
+/* ---------- following a scholar ---------- */
+export const followScholar = (suid: string, uid: string) => setDoc(doc(db, "scholars", suid, "followers", uid), { uid, at: Date.now() });
+export const unfollowScholar = (suid: string, uid: string) => deleteDoc(doc(db, "scholars", suid, "followers", uid));
+export async function isFollowingScholar(suid: string, uid: string): Promise<boolean> { try { return (await getDoc(doc(db, "scholars", suid, "followers", uid))).exists(); } catch { return false; } }
+/** Only the scholar (and admin) can read the list. */
+export async function followerCount(suid: string): Promise<number | null> { try { return (await getDocs(query(collection(db, "scholars", suid, "followers"), limit(1000)))).size; } catch { return null; } }
+/** Push an alert to the scholar's followers (first 55 per call, because the push server allows 60 a minute). Runs in the background. */
+export function notifyFollowers(hostId: string, title: string, body: string, route: string) {
+  void (async () => {
+    try {
+      const ids = (await getDocs(query(collection(db, "scholars", hostId, "followers"), limit(55)))).docs.map((d) => d.id);
+      for (const id of ids) await pushTo(id, title, body, route);
+    } catch { /* not a scholar or offline */ }
+  })();
+}
+
+/* ---------- letting a viewer speak (host only; the server changes the viewer's permission) ---------- */
+export const grantSpeak = (eventId: string, who: string, allow: boolean) => authedPost("/live/grant", { eventId, who, allow });
 
 /* ---------- invites ---------- */
 export const INVITE_TIERS = [[1, "🌱", "First invite"], [5, "🌿", "5 friends"], [10, "🌳", "10 friends"], [25, "⭐", "25 friends"], [50, "🏆", "50 friends"]] as const;

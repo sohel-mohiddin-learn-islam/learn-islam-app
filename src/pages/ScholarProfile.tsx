@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "wouter";
 import Shell, { Card, Hero } from "@/components/Shell";
-import { getScholar, hostEvents, type EventItem, type Scholar } from "@/lib/events";
+import { useAuth } from "@/contexts/AuthContext";
+import { followerCount, followScholar, getScholar, hostEvents, isFollowingScholar, unfollowScholar, type EventItem, type Scholar } from "@/lib/events";
 
 const when = (t: number) => new Date(t).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -10,10 +11,18 @@ export default function ScholarProfile() {
   const { uid } = useParams<{ uid: string }>();
   const [s, setS] = useState<Scholar | null | undefined>(undefined);
   const [ev, setEv] = useState<EventItem[]>([]);
+  const { user } = useAuth();
+  const [fol, setFol] = useState(false), [n, setN] = useState<number | null>(null), [busy, setBusy] = useState(false);
   useEffect(() => {
     getScholar(uid).then(setS);
     hostEvents(uid).then(setEv).catch(() => setEv([]));
-  }, [uid]);
+    if (user) { isFollowingScholar(uid, user.uid).then(setFol); if (user.uid === uid) followerCount(uid).then(setN); }
+  }, [uid, user?.uid]);
+  const toggleFollow = async () => {
+    if (!user || busy) return; setBusy(true);
+    try { if (fol) await unfollowScholar(uid, user.uid); else await followScholar(uid, user.uid); setFol(!fol); } catch { /* */ }
+    setBusy(false);
+  };
   const now = Date.now();
   const next = ev.filter((e) => e.endAt >= now).sort((a, b) => a.startAt - b.startAt);
   const past = ev.filter((e) => e.endAt < now).sort((a, b) => b.startAt - a.startAt);
@@ -37,6 +46,8 @@ export default function ScholarProfile() {
           </div>
           {s.bio && <p className="text-sm text-white/80 mt-3 whitespace-pre-wrap">{s.bio}</p>}
         </Hero>
+        {user && user.uid !== s.uid && <button onClick={toggleFollow} disabled={busy} className={`w-full rounded-2xl py-3 font-semibold mb-2 ${fol ? "bg-white/10" : "bg-white text-black"}`}>{fol ? "🔔 Following · tap to unfollow" : "🔔 Follow for session alerts"}</button>}
+        {user?.uid === s.uid && n !== null && <p className="text-sm text-white/70 mb-2">👥 {n} follower{n === 1 ? "" : "s"} get an alert when you plan a session or go live.</p>}
         <div className="grid grid-cols-2 gap-2">
           <Link href="/ask-scholar" className="text-center rounded-2xl py-3 font-bold text-black" style={{ background: "linear-gradient(90deg,#34d399,#a3e635)" }}>Ask a question</Link>
           <Link href={`/user/${s.uid}`} className="text-center rounded-2xl py-3 font-semibold bg-white/10">Social profile</Link>
