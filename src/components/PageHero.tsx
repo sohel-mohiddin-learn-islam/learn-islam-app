@@ -49,7 +49,7 @@ export default function PageHero({
       <div className="absolute -bottom-20 -left-10 w-56 h-56 rounded-full bg-white/10 blur-3xl" aria-hidden />
       <div className="relative px-6 py-9 md:py-12 text-center">
         {Icon && (
-          <div className={`mx-auto mb-4 w-14 h-14 rounded-2xl flex items-center justify-center shadow-lg ${th ? "shine-tile" : "bg-white/15 backdrop-blur ring-1 ring-white/25"}`}>
+          <div className={`mx-auto mb-4 w-14 h-14 rounded-2xl flex items-center justify-center shadow-lg ${th ? "shine-tile shine-live" : "bg-white/15 backdrop-blur ring-1 ring-white/25"}`}>
             <Icon className={`w-7 h-7 ${th ? "" : "text-amber-300"}`} />
           </div>
         )}
@@ -58,7 +58,7 @@ export default function PageHero({
             {arabic}
           </p>
         )}
-        <h1 className={`text-3xl md:text-5xl font-bold font-serif tracking-tight ${th ? "shine-text" : ""}`}>{title}</h1>
+        <h1 className={`text-3xl md:text-5xl font-bold font-serif tracking-tight ${th ? "shine-text shine-text-live" : ""}`}>{title}</h1>
         {subtitle && <p className="mt-3 text-sm md:text-base text-white/80 max-w-2xl mx-auto leading-relaxed">{subtitle}</p>}
         {children && <div className="mt-5 flex flex-wrap items-center justify-center gap-2">{children}</div>}
         <div className={`mt-6 mx-auto w-40 ${th ? "shine-line" : "h-px bg-gradient-to-r from-transparent via-amber-300/80 to-transparent"}`} />

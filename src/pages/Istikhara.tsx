@@ -22,7 +22,7 @@ export default function Istikhara() {
   const Btn = ({ k, text, v, label }: { k: string; text: string; v: "ar" | "en" | "hi-script" | "te-script"; label: string }) => <button onClick={() => play(k, text, v)} className="rounded-full bg-white/10 px-3 py-1.5 text-xs">{playing === k && isSpeaking ? "■ Stop" : `🔊 ${label}`}</button>;
   return (
     <Shell title="Istikhara">
-      <Hero><div className="flex justify-center mb-2"><span className="shine-tile w-16 h-16 rounded-2xl flex items-center justify-center"><span className="shine-glyph text-3xl">🤲</span></span></div><p className="text-4xl text-center shine-text" dir="rtl" style={AR}>صَلَاةُ الِاسْتِخَارَةِ</p><p className="text-xl font-bold mt-2 text-center shine-text">Istikhara: asking Allah for the best choice</p><p className="text-sm text-white/75 mt-2">{pickT(ISTIKHARA_INTRO, lang)}</p></Hero>
+      <Hero><div className="flex justify-center mb-2"><span className="shine-tile shine-live w-16 h-16 rounded-2xl flex items-center justify-center"><span className="shine-glyph text-3xl">🤲</span></span></div><p className="text-4xl text-center shine-text shine-text-live" dir="rtl" style={AR}>صَلَاةُ الِاسْتِخَارَةِ</p><p className="text-xl font-bold mt-2 text-center shine-text">Istikhara: asking Allah for the best choice</p><p className="text-sm text-white/75 mt-2">{pickT(ISTIKHARA_INTRO, lang)}</p></Hero>
       <div className="flex gap-2 mb-3 flex-wrap">{([["en", "English"], ["roman-hindi", "RH · Hindi"], ["roman-telugu", "RT · Telugu"]] as const).map(([k, l]) => <button key={k} onClick={() => setLanguage(k)} className={`rounded-full px-3 py-1 text-sm ${lang === k ? "bg-white text-black font-semibold" : "bg-white/10"}`}>{l}</button>)}</div>
 
       <p className="font-bold mb-2">When to do it</p>

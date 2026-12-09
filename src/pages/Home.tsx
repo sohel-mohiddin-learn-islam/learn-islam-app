@@ -1,4 +1,4 @@
-import { CAT_THEME, ROUTE_THEME, delayFor } from "@/lib/theme";
+import { CAT_THEME, ROUTE_THEME } from "@/lib/theme";
 import { useState, useEffect } from "react";
 import { BookOpen, BookText, Heart, Scroll, Hand, Star, Users, Calendar, Compass, Hash, MessageCircle, Flame, Info, ListChecks, Brain, Trophy, Calculator, BookMarked, Moon, CalendarClock, RotateCcw, Languages, Lightbulb, Baby, MessageSquareQuote, MapPin, HandHeart, UsersRound, CheckCheck, Sprout, Sunrise, Landmark, Tags, Scale, CalendarDays, GraduationCap, Gift } from "lucide-react";
 import { Link } from "wouter";
@@ -400,7 +400,7 @@ export default function HomePage() {
             <div className="relative">
               <Link href={f.href}>
                 <div className="flex flex-col items-center gap-1 cursor-pointer group">
-                  <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-md shine-tile th-${ROUTE_THEME[f.href] || CAT_THEME[f.cat] || "emerald"}`} style={{ ["--d" as any]: delayFor(f.href) }}>
+                  <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-md shine-tile th-${ROUTE_THEME[f.href] || CAT_THEME[f.cat] || "emerald"}${f.href === "/karbala" || f.href === "/istikhara" ? " shine-live" : ""}`}>
                     <f.icon className="w-6 h-6 text-yellow-300" />
                   </div>
                   <span className="text-xs text-center text-muted-foreground font-medium leading-tight">{tr(f.label, ui)}</span>

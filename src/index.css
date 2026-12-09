@@ -327,21 +327,24 @@ h2.font-serif { letter-spacing: 0.01em; }
   position: relative; overflow: hidden;
   background: linear-gradient(135deg, var(--c1) 0%, var(--c2) 38%, var(--c3) 52%, var(--c2) 72%, var(--c1) 100%) !important;
   border: 1px solid var(--c3) !important;
-  animation: shineGlow 2.6s ease-in-out infinite; animation-delay: var(--d, 0s);
+  box-shadow: 0 0 8px 1px var(--glow-soft), 0 0 14px 2px var(--glow-soft);
 }
-.shine-tile::after {
+/* only a few special logos move (class shine-live); the rest stay still so the app stays fast */
+.shine-live { animation: shineGlow 2.6s ease-in-out infinite; }
+.shine-live::after {
   content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 28%;
   background: linear-gradient(90deg, transparent, rgba(255,255,255,.8), transparent);
-  animation: shineSweep 3.4s ease-in-out infinite; animation-delay: var(--d, 0s); pointer-events: none;
+  animation: shineSweep 3.4s ease-in-out infinite; pointer-events: none; will-change: transform;
 }
 .shine-tile svg, .shine-tile .shine-glyph { position: relative; z-index: 1; color: var(--ic) !important; filter: drop-shadow(0 0 2px rgba(255,255,255,.6)); }
-.th-blood.shine-tile { animation: shineGlow 1.5s ease-in-out infinite, heartbeat 1.8s ease-in-out infinite; animation-delay: var(--d, 0s); }
+.th-blood.shine-live { animation: heartbeat 1.8s ease-in-out infinite; box-shadow: 0 0 14px 3px var(--glow), 0 0 28px 6px var(--glow-soft); }
 
 .shine-text {
   background: linear-gradient(90deg, var(--tx1), var(--tx2), var(--tx3), var(--tx2), var(--tx1));
   background-size: 200% auto; -webkit-background-clip: text; background-clip: text;
-  -webkit-text-fill-color: transparent; color: transparent; animation: shineText 4s linear infinite;
+  -webkit-text-fill-color: transparent; color: transparent;
 }
+.shine-text-live { animation: shineText 4s linear infinite; }
 .shine-card { border: 1px solid var(--c3) !important; box-shadow: 0 0 18px -6px var(--glow), inset 0 0 22px -12px var(--glow); }
 .shine-line { height: 2px; background: linear-gradient(90deg, transparent, var(--c2), var(--c3), var(--c2), transparent); box-shadow: 0 0 10px var(--glow); }
 /* blood-red page header: deep crimson with a slow pulse */
@@ -349,4 +352,4 @@ h2.font-serif { letter-spacing: 0.01em; }
 
 /* keep the old golden names working */
 .gold-tile { }
-@media (prefers-reduced-motion: reduce) { .shine-tile, .shine-tile::after, .shine-text, .th-blood.shine-tile { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .shine-live, .shine-live::after, .shine-text-live, .th-blood.shine-live { animation: none !important; } }
