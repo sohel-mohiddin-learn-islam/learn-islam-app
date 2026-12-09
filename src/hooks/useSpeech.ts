@@ -6,10 +6,12 @@ export function useSpeech() {
   const [volume, setVolume] = useState(1);
   const [rate, setRate] = useState(1);
 
-  const speak = useCallback(async (text: string, lang: 'en' | 'roman-hindi' | 'roman-telugu' = 'en', vol?: number, rt?: number) => {
+  const speak = useCallback(async (text: string, lang: 'en' | 'roman-hindi' | 'roman-telugu' | 'ar' | 'hi-script' | 'te-script' = 'en', vol?: number, rt?: number) => {
     let langCode = 'en-US';
     if (lang === 'roman-hindi') langCode = 'hi-IN';
-    if (lang === 'roman-telugu') langCode = 'te-IN';
+    if (lang === 'roman-telugu' || lang === 'te-script') langCode = 'te-IN';
+    if (lang === 'hi-script') langCode = 'hi-IN';
+    if (lang === 'ar') langCode = 'ar-SA';
 
     try {
       await TextToSpeech.stop();
