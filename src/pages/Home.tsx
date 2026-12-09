@@ -19,6 +19,7 @@ const features = [
   { href: "/courses", icon: GraduationCap, label: "Scholar Courses", color: "bg-emerald-700", cat: "Learn" },
   { href: "/seerah", icon: CalendarClock, label: "Seerah Timeline", color: "bg-emerald-800", cat: "Learn" },
   { href: "/kid-stories", icon: Baby, label: "Kids Stories", color: "bg-emerald-700", cat: "Learn" },
+  { href: "/istikhara", icon: HandHeart, label: "Istikhara", color: "bg-emerald-700", cat: "Worship" },
   { href: "/flashcards", icon: Brain, label: "Flashcards", color: "bg-emerald-800", cat: "Learn" },
   { href: "/prophets", icon: BookOpen, label: "Prophet Stories", color: "bg-emerald-800", cat: "Learn" },
   { href: "/surahs", icon: BookText, label: "Qur'an", color: "bg-emerald-700", cat: "Qur'an" },

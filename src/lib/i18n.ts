@@ -7,6 +7,7 @@ export const UI_LANGS: { id: UiLang; label: string }[] = [
 const KEY = "li_ui_lang";
 const DICT: Record<string, Record<string, string>> = {
  "hi": {
+ "Istikhara": "इस्तिख़ारा",
  "Scholar Courses": "उलमा के कोर्स",
  "Seerah Timeline": "सीरत टाइमलाइन",
  "Kids Stories": "बच्चों की कहानियाँ",
@@ -56,6 +57,7 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "और"
  },
  "te": {
+ "Istikhara": "ఇస్తిఖారా",
  "Scholar Courses": "ఉలమా కోర్సులు",
  "Seerah Timeline": "సీరత్ కాలరేఖ",
  "Kids Stories": "పిల్లల కథలు",
@@ -105,6 +107,7 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "మరిన్ని"
  },
  "ur": {
+ "Istikhara": "استخارہ",
  "Scholar Courses": "علماء کے کورس",
  "Seerah Timeline": "سیرت ٹائم لائن",
  "Kids Stories": "بچوں کی کہانیاں",
@@ -154,6 +157,7 @@ const DICT: Record<string, Record<string, string>> = {
   "More": "مزید"
  },
  "ar": {
+ "Istikhara": "الاستخارة",
  "Scholar Courses": "دورات العلماء",
  "Seerah Timeline": "الخط الزمني للسيرة",
  "Kids Stories": "قصص الأطفال",
