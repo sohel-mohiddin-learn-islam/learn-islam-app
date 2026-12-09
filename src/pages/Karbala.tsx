@@ -1,5 +1,6 @@
 import { useState } from "react";
 import PageHero from "@/components/PageHero";
+import { Flame } from "lucide-react";
 
 export default function Karbala() {
   const [lang, setLang] = useState<'en' | 'hi' | 'te'>('en');
@@ -48,14 +49,14 @@ Karbala nerpistaundi: okkaRRuggaa nilabadinaa nijaaniki nilabaDanDi. Zulm mundu 
   };
 
   return (
-    <div className="min-h-full bg-background">
+    <div className="min-h-full bg-background th-blood">
       <div className="max-w-3xl mx-auto p-6">
-        <PageHero tone="rose" title={titles[lang]} arabic="كربلاء" />
+        <PageHero tone="rose" icon={Flame} title={titles[lang]} arabic="كربلاء" />
 
         <div className="flex justify-center gap-2 mb-6">
           {(['en','hi','te'] as const).map(l => (
             <button key={l} onClick={()=>setLang(l)}
-              className={`px-4 py-2 rounded-lg font-serif text-sm transition-colors ${lang===l ? 'bg-primary text-primary-foreground' : 'bg-card border border-border text-muted-foreground hover:bg-primary/10'}`}>
+              className={`px-4 py-2 rounded-lg font-serif text-sm transition-colors ${lang===l ? 'shine-tile' : 'bg-card border border-border text-muted-foreground hover:bg-primary/10'}`}>
               {l==='en'?'English':l==='hi'?'हिंदी':'తెలుగు'}
             </button>
           ))}
@@ -63,7 +64,7 @@ Karbala nerpistaundi: okkaRRuggaa nilabadinaa nijaaniki nilabaDanDi. Zulm mundu 
 
         <div className="flex justify-center mb-6">
           <button onClick={()=>setShowVideo(!showVideo)}
-            className="flex items-center gap-2 bg-red-600 text-white px-6 py-3 rounded-lg font-serif text-lg hover:bg-red-700 transition-colors shadow-md">
+            className="flex items-center gap-2 text-white px-6 py-3 rounded-lg font-serif text-lg shine-tile" style={{ background: undefined }}>
             {showVideo ? '✕ Hide Video' : '▶ Watch Documentary'}
           </button>
         </div>
@@ -82,16 +83,16 @@ Karbala nerpistaundi: okkaRRuggaa nilabadinaa nijaaniki nilabaDanDi. Zulm mundu 
           </div>
         )}
 
-        <div className="bg-card border border-border rounded-xl p-8 mb-6">
-          <h3 className="text-xl font-bold font-serif text-primary mb-4">
+        <div className="bg-card border border-border rounded-xl p-8 mb-6 shine-card">
+          <h3 className="text-xl font-bold font-serif mb-4 shine-text">
             {lang==='en'?'The Full Story':lang==='hi'?'Puri Kahani':'Puri Katha'}
           </h3>
           <p className="text-lg leading-relaxed font-sans text-foreground/90 whitespace-pre-wrap">{stories[lang]}</p>
         </div>
 
         <div className="bg-secondary/10 border border-secondary/20 rounded-xl p-6">
-          <h3 className="text-xl font-bold font-serif text-secondary mb-3">Key Lesson</h3>
-          <p className="text-foreground/80 font-sans italic text-lg leading-relaxed border-l-4 border-secondary pl-4">
+          <h3 className="text-xl font-bold font-serif mb-3 shine-text">Key Lesson</h3>
+          <p className="text-foreground/80 font-sans italic text-lg leading-relaxed border-l-4 pl-4" style={{ borderColor: "var(--c2)" }}>
             "{lessons[lang]}"
           </p>
         </div>

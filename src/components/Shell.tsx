@@ -1,13 +1,18 @@
 import type { ReactNode } from "react";
+import { useLocation } from "wouter";
+import { themeFor } from "@/lib/theme";
 /** Shared dark page frame with a back button and title. */
 export default function Shell({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) {
+  const [loc] = useLocation();
+  const th = themeFor(loc) || "emerald";
   return (
-    <div className="min-h-full text-white" style={{ background: "radial-gradient(1200px 500px at 50% -10%, #0f5a47 0%, #0a1b2e 45%, #060b16 100%)" }}>
+    <div className={`min-h-full text-white th-${th}`} style={{ background: "radial-gradient(1200px 500px at 50% -10%, #0f5a47 0%, #0a1b2e 45%, #060b16 100%)" }}>
       <div className="max-w-lg mx-auto px-4 pb-20">
         <div className="flex items-center gap-3 py-4">
           <button onClick={() => window.history.back()} className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-lg" aria-label="Back">←</button>
-          <h1 className="text-lg font-semibold flex-1">{title}</h1>{right}
+          <h1 className="text-lg font-bold flex-1 shine-text">{title}</h1>{right}
         </div>
+        <div className="shine-line mb-4" />
         {children}
       </div>
     </div>

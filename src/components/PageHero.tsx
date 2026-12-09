@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { useLocation } from "wouter";
+import { themeFor } from "@/lib/theme";
 
 type Tone = "emerald" | "teal" | "indigo" | "amber" | "rose" | "violet";
 
@@ -36,28 +38,30 @@ export default function PageHero({
   children?: ReactNode;
   className?: string;
 }) {
+  const [loc] = useLocation();
+  const th = themeFor(loc);
   return (
     <header
-      className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${TONES[tone]} text-white shadow-xl shadow-black/10 ring-1 ring-white/10 mb-8 ${className}`}
+      className={`${th ? "th-" + th : ""} ${th === "blood" ? "hero-blood" : ""} relative overflow-hidden rounded-3xl bg-gradient-to-br ${TONES[tone]} text-white shadow-xl shadow-black/10 ring-1 ring-white/10 mb-8 ${className}`}
     >
       <div className="absolute inset-0" style={{ backgroundImage: PATTERN }} aria-hidden />
       <div className="absolute -top-16 -right-16 w-56 h-56 rounded-full bg-amber-300/20 blur-3xl" aria-hidden />
       <div className="absolute -bottom-20 -left-10 w-56 h-56 rounded-full bg-white/10 blur-3xl" aria-hidden />
       <div className="relative px-6 py-9 md:py-12 text-center">
         {Icon && (
-          <div className="mx-auto mb-4 w-14 h-14 rounded-2xl bg-white/15 backdrop-blur ring-1 ring-white/25 flex items-center justify-center shadow-lg">
-            <Icon className="w-7 h-7 text-amber-300" />
+          <div className={`mx-auto mb-4 w-14 h-14 rounded-2xl flex items-center justify-center shadow-lg ${th ? "shine-tile" : "bg-white/15 backdrop-blur ring-1 ring-white/25"}`}>
+            <Icon className={`w-7 h-7 ${th ? "" : "text-amber-300"}`} />
           </div>
         )}
         {arabic && (
-          <p className="font-serif text-3xl md:text-4xl text-amber-300 drop-shadow mb-2 leading-snug" dir="rtl">
+          <p className={`font-serif text-3xl md:text-4xl drop-shadow mb-2 leading-snug ${th ? "shine-text" : "text-amber-300"}`} dir="rtl">
             {arabic}
           </p>
         )}
-        <h1 className="text-3xl md:text-5xl font-bold font-serif tracking-tight">{title}</h1>
+        <h1 className={`text-3xl md:text-5xl font-bold font-serif tracking-tight ${th ? "shine-text" : ""}`}>{title}</h1>
         {subtitle && <p className="mt-3 text-sm md:text-base text-white/80 max-w-2xl mx-auto leading-relaxed">{subtitle}</p>}
         {children && <div className="mt-5 flex flex-wrap items-center justify-center gap-2">{children}</div>}
-        <div className="mt-6 mx-auto h-px w-40 bg-gradient-to-r from-transparent via-amber-300/80 to-transparent" />
+        <div className={`mt-6 mx-auto w-40 ${th ? "shine-line" : "h-px bg-gradient-to-r from-transparent via-amber-300/80 to-transparent"}`} />
       </div>
     </header>
   );

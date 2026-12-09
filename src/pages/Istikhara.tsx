@@ -22,20 +22,20 @@ export default function Istikhara() {
   const Btn = ({ k, text, v, label }: { k: string; text: string; v: "ar" | "en" | "hi-script" | "te-script"; label: string }) => <button onClick={() => play(k, text, v)} className="rounded-full bg-white/10 px-3 py-1.5 text-xs">{playing === k && isSpeaking ? "■ Stop" : `🔊 ${label}`}</button>;
   return (
     <Shell title="Istikhara">
-      <Hero><div className="flex justify-center mb-2"><span className="gold-tile w-16 h-16 rounded-2xl flex items-center justify-center"><span className="gold-glyph text-3xl">🤲</span></span></div><p className="text-4xl text-center gold-text" dir="rtl" style={AR}>صَلَاةُ الِاسْتِخَارَةِ</p><p className="text-xl font-bold mt-2 text-center gold-text">Istikhara: asking Allah for the best choice</p><p className="text-sm text-white/75 mt-2">{pickT(ISTIKHARA_INTRO, lang)}</p></Hero>
+      <Hero><div className="flex justify-center mb-2"><span className="shine-tile w-16 h-16 rounded-2xl flex items-center justify-center"><span className="shine-glyph text-3xl">🤲</span></span></div><p className="text-4xl text-center shine-text" dir="rtl" style={AR}>صَلَاةُ الِاسْتِخَارَةِ</p><p className="text-xl font-bold mt-2 text-center shine-text">Istikhara: asking Allah for the best choice</p><p className="text-sm text-white/75 mt-2">{pickT(ISTIKHARA_INTRO, lang)}</p></Hero>
       <div className="flex gap-2 mb-3 flex-wrap">{([["en", "English"], ["roman-hindi", "RH · Hindi"], ["roman-telugu", "RT · Telugu"]] as const).map(([k, l]) => <button key={k} onClick={() => setLanguage(k)} className={`rounded-full px-3 py-1 text-sm ${lang === k ? "bg-white text-black font-semibold" : "bg-white/10"}`}>{l}</button>)}</div>
 
       <p className="font-bold mb-2">When to do it</p>
       <Card>{ISTIKHARA_WHEN.map((w, i) => <p key={i} className="text-sm text-white/85 py-1">• {pickT(w, lang)}</p>)}</Card>
 
       <p className="font-bold mb-2 mt-4">How to perform it</p>
-      {ISTIKHARA_STEPS.map((s, i) => <Card key={i}><div className="flex gap-3"><span className="gold-tile w-7 h-7 rounded-full text-sm font-bold flex items-center justify-center shrink-0"><span className="gold-glyph">{i + 1}</span></span><div><p className="font-semibold">{pickT(s.t, lang)}</p><p className="text-sm text-white/75 mt-1">{pickT(s.d, lang)}</p></div></div></Card>)}
+      {ISTIKHARA_STEPS.map((s, i) => <Card key={i}><div className="flex gap-3"><span className="shine-tile w-7 h-7 rounded-full text-sm font-bold flex items-center justify-center shrink-0"><span className="shine-glyph">{i + 1}</span></span><div><p className="font-semibold">{pickT(s.t, lang)}</p><p className="text-sm text-white/75 mt-1">{pickT(s.d, lang)}</p></div></div></Card>)}
 
-      <p className="font-bold mb-1 mt-4 gold-text text-lg">The dua of Istikhara</p>
+      <p className="font-bold mb-1 mt-4 shine-text text-lg">The dua of Istikhara</p>
       <p className="text-xs text-white/55 mb-2">Arabic · RT (Roman Telugu) · RH (Roman Hindi) · English. When you say "hadhal-amr" (this matter), name your matter. Each box has voice buttons.</p>
       {ISTIKHARA_DUA.map((d, i) => (
-        <Card key={i} className="gold-card">
-          <p className="text-xs uppercase tracking-wider font-semibold mb-2 gold-text">{pickT(d.part, lang)}</p>
+        <Card key={i} className="shine-card">
+          <p className="text-xs uppercase tracking-wider font-semibold mb-2 shine-text">{pickT(d.part, lang)}</p>
           <p className="text-2xl leading-[2.3] text-right" dir="rtl" style={{ ...AR, color: "#ffd75e", textShadow: "0 0 10px rgba(255,200,60,.55)" }}>{d.ar}</p>
           <p className="text-[11px] uppercase tracking-wider text-white/40 mt-3">How to say it (English letters)</p><p className="text-sm italic text-white/70">{d.tr}</p>
           <p className="text-[11px] uppercase tracking-wider text-white/40 mt-3">RT · Roman Telugu</p><p className="text-sm text-white/85">{d.rt}</p>

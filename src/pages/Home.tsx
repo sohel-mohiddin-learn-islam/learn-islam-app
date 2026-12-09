@@ -1,3 +1,4 @@
+import { CAT_THEME, ROUTE_THEME, delayFor } from "@/lib/theme";
 import { useState, useEffect } from "react";
 import { BookOpen, BookText, Heart, Scroll, Hand, Star, Users, Calendar, Compass, Hash, MessageCircle, Flame, Info, ListChecks, Brain, Trophy, Calculator, BookMarked, Moon, CalendarClock, RotateCcw, Languages, Lightbulb, Baby, MessageSquareQuote, MapPin, HandHeart, UsersRound, CheckCheck, Sprout, Sunrise, Landmark, Tags, Scale, CalendarDays, GraduationCap, Gift } from "lucide-react";
 import { Link } from "wouter";
@@ -399,7 +400,7 @@ export default function HomePage() {
             <div className="relative">
               <Link href={f.href}>
                 <div className="flex flex-col items-center gap-1 cursor-pointer group">
-                  <div className={`w-14 h-14 rounded-2xl ${f.color} flex items-center justify-center shadow-md border border-yellow-400/20${f.href === "/istikhara" ? " gold-tile" : ""}`}>
+                  <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-md shine-tile th-${ROUTE_THEME[f.href] || CAT_THEME[f.cat] || "emerald"}`} style={{ ["--d" as any]: delayFor(f.href) }}>
                     <f.icon className="w-6 h-6 text-yellow-300" />
                   </div>
                   <span className="text-xs text-center text-muted-foreground font-medium leading-tight">{tr(f.label, ui)}</span>
@@ -414,7 +415,7 @@ export default function HomePage() {
           return (
             <>
               {favList.length > 0 && <><p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">★ Favourites</p><div className="grid grid-cols-4 gap-3 mb-5">{favList.map((f) => <Tile key={"fav" + f.href} f={f} />)}</div></>}
-              {FEATURE_CATS.map((c) => { const items = shown.filter((f) => f.cat === c); return items.length === 0 ? null : <div key={c}><p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">{c}</p><div className="grid grid-cols-4 gap-3 mb-5">{items.map((f) => <Tile key={f.href} f={f} />)}</div></div>; })}
+              {FEATURE_CATS.map((c) => { const items = shown.filter((f) => f.cat === c); return items.length === 0 ? null : <div key={c}><p className={`text-xs uppercase tracking-wider font-bold mb-2 shine-text th-${CAT_THEME[c] || "emerald"}`}>{c}</p><div className="grid grid-cols-4 gap-3 mb-5">{items.map((f) => <Tile key={f.href} f={f} />)}</div></div>; })}
             </>
           );
         })()}

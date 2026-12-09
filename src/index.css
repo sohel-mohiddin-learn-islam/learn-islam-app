@@ -301,29 +301,52 @@ body {
 h2.font-serif { letter-spacing: 0.01em; }
 ::selection { background: hsl(var(--secondary) / 0.4); }
 
-/* ---- Golden shine (Istikhara) ---- */
-@keyframes goldSweep { 0% { transform: translateX(-160%) skewX(-20deg); } 55%, 100% { transform: translateX(380%) skewX(-20deg); } }
-@keyframes goldGlow {
-  0%, 100% { box-shadow: 0 0 6px 1px rgba(255, 200, 60, .45), 0 0 14px 2px rgba(255, 190, 40, .25); }
-  50% { box-shadow: 0 0 12px 3px rgba(255, 215, 90, .8), 0 0 28px 6px rgba(255, 190, 40, .4); }
+/* ---- Shine: every logo and section glows in the colour of what it is for ---- */
+@keyframes shineSweep { 0% { transform: translateX(-160%) skewX(-20deg); } 55%, 100% { transform: translateX(380%) skewX(-20deg); } }
+@keyframes shineGlow {
+  0%, 100% { box-shadow: 0 0 5px 1px var(--glow-soft), 0 0 12px 2px var(--glow-soft); }
+  50% { box-shadow: 0 0 11px 3px var(--glow), 0 0 26px 6px var(--glow-soft); }
 }
-@keyframes goldText { to { background-position: 200% center; } }
-.gold-tile {
+@keyframes shineText { to { background-position: 200% center; } }
+@keyframes heartbeat { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.07); } 24% { transform: scale(1); } 36% { transform: scale(1.05); } 48% { transform: scale(1); } }
+
+.th-gold    { --c1:#7a5400; --c2:#e8b923; --c3:#fff2a8; --glow:rgba(255,205,70,.85);  --glow-soft:rgba(255,190,40,.3);  --ic:#3b2600; --tx1:#b8860b; --tx2:#ffe27a; --tx3:#fff8cf; }
+.th-blood   { --c1:#2a0000; --c2:#a8000f; --c3:#ff3b3b; --glow:rgba(255,25,35,.95);   --glow-soft:rgba(200,0,20,.4);    --ic:#ffffff; --tx1:#7f0010; --tx2:#ff2a3a; --tx3:#ff9a9a; }
+.th-emerald { --c1:#064e3b; --c2:#10b981; --c3:#a7f3d0; --glow:rgba(52,211,153,.8);   --glow-soft:rgba(16,185,129,.28);  --ic:#022c22; --tx1:#059669; --tx2:#6ee7b7; --tx3:#d1fae5; }
+.th-sky     { --c1:#0c4a6e; --c2:#0ea5e9; --c3:#bae6fd; --glow:rgba(56,189,248,.8);   --glow-soft:rgba(14,165,233,.28);  --ic:#082f49; --tx1:#0284c7; --tx2:#7dd3fc; --tx3:#e0f2fe; }
+.th-indigo  { --c1:#1e1b4b; --c2:#6366f1; --c3:#c7d2fe; --glow:rgba(129,140,248,.85); --glow-soft:rgba(99,102,241,.3);  --ic:#ffffff; --tx1:#4f46e5; --tx2:#a5b4fc; --tx3:#e0e7ff; }
+.th-violet  { --c1:#4c1d95; --c2:#a855f7; --c3:#e9d5ff; --glow:rgba(192,132,252,.85); --glow-soft:rgba(168,85,247,.3);  --ic:#ffffff; --tx1:#7e22ce; --tx2:#d8b4fe; --tx3:#f3e8ff; }
+.th-rose    { --c1:#831843; --c2:#ec4899; --c3:#fbcfe8; --glow:rgba(244,114,182,.85); --glow-soft:rgba(236,72,153,.3);  --ic:#ffffff; --tx1:#be185d; --tx2:#f9a8d4; --tx3:#fce7f3; }
+.th-orange  { --c1:#7c2d12; --c2:#f97316; --c3:#fed7aa; --glow:rgba(251,146,60,.85);  --glow-soft:rgba(249,115,22,.3);  --ic:#431407; --tx1:#ea580c; --tx2:#fdba74; --tx3:#ffedd5; }
+.th-amber   { --c1:#78350f; --c2:#d97706; --c3:#fde68a; --glow:rgba(251,191,36,.8);   --glow-soft:rgba(217,119,6,.3);   --ic:#3b1c04; --tx1:#b45309; --tx2:#fcd34d; --tx3:#fef3c7; }
+.th-teal    { --c1:#134e4a; --c2:#14b8a6; --c3:#99f6e4; --glow:rgba(45,212,191,.8);   --glow-soft:rgba(20,184,166,.28);  --ic:#042f2e; --tx1:#0d9488; --tx2:#5eead4; --tx3:#ccfbf1; }
+.th-silver  { --c1:#334155; --c2:#94a3b8; --c3:#f1f5f9; --glow:rgba(226,232,240,.75); --glow-soft:rgba(148,163,184,.28); --ic:#0f172a; --tx1:#94a3b8; --tx2:#e2e8f0; --tx3:#ffffff; }
+.th-lime    { --c1:#365314; --c2:#84cc16; --c3:#ecfccb; --glow:rgba(163,230,53,.8);   --glow-soft:rgba(132,204,22,.28);  --ic:#1a2e05; --tx1:#65a30d; --tx2:#bef264; --tx3:#f7fee7; }
+
+.shine-tile {
   position: relative; overflow: hidden;
-  background: linear-gradient(135deg, #7a5400 0%, #e8b923 38%, #fff2a8 52%, #d9a300 72%, #7a5400 100%) !important;
-  border: 1px solid rgba(255, 232, 150, .85) !important;
-  animation: goldGlow 2.4s ease-in-out infinite;
+  background: linear-gradient(135deg, var(--c1) 0%, var(--c2) 38%, var(--c3) 52%, var(--c2) 72%, var(--c1) 100%) !important;
+  border: 1px solid var(--c3) !important;
+  animation: shineGlow 2.6s ease-in-out infinite; animation-delay: var(--d, 0s);
 }
-.gold-tile::after {
+.shine-tile::after {
   content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 28%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .8), transparent);
-  animation: goldSweep 3.2s ease-in-out infinite; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.8), transparent);
+  animation: shineSweep 3.4s ease-in-out infinite; animation-delay: var(--d, 0s); pointer-events: none;
 }
-.gold-tile svg, .gold-tile .gold-glyph { position: relative; z-index: 1; color: #3b2600 !important; filter: drop-shadow(0 0 2px rgba(255, 240, 170, .95)); }
-.gold-text {
-  background: linear-gradient(90deg, #b8860b, #ffe27a, #fff8cf, #ffd24a, #b8860b);
+.shine-tile svg, .shine-tile .shine-glyph { position: relative; z-index: 1; color: var(--ic) !important; filter: drop-shadow(0 0 2px rgba(255,255,255,.6)); }
+.th-blood.shine-tile { animation: shineGlow 1.5s ease-in-out infinite, heartbeat 1.8s ease-in-out infinite; animation-delay: var(--d, 0s); }
+
+.shine-text {
+  background: linear-gradient(90deg, var(--tx1), var(--tx2), var(--tx3), var(--tx2), var(--tx1));
   background-size: 200% auto; -webkit-background-clip: text; background-clip: text;
-  -webkit-text-fill-color: transparent; color: transparent; animation: goldText 4s linear infinite;
+  -webkit-text-fill-color: transparent; color: transparent; animation: shineText 4s linear infinite;
 }
-.gold-card { border: 1px solid rgba(255, 215, 100, .5) !important; box-shadow: 0 0 18px -6px rgba(255, 200, 60, .55), inset 0 0 22px -12px rgba(255, 210, 90, .5); }
-@media (prefers-reduced-motion: reduce) { .gold-tile, .gold-tile::after, .gold-text { animation: none; } }
+.shine-card { border: 1px solid var(--c3) !important; box-shadow: 0 0 18px -6px var(--glow), inset 0 0 22px -12px var(--glow); }
+.shine-line { height: 2px; background: linear-gradient(90deg, transparent, var(--c2), var(--c3), var(--c2), transparent); box-shadow: 0 0 10px var(--glow); }
+/* blood-red page header: deep crimson with a slow pulse */
+.hero-blood { background: radial-gradient(120% 140% at 50% 0%, #7a0010 0%, #3d0008 55%, #1a0004 100%) !important; box-shadow: 0 0 36px -6px rgba(255,25,35,.55), inset 0 0 40px -10px rgba(255,40,50,.35); }
+
+/* keep the old golden names working */
+.gold-tile { }
+@media (prefers-reduced-motion: reduce) { .shine-tile, .shine-tile::after, .shine-text, .th-blood.shine-tile { animation: none !important; } }
