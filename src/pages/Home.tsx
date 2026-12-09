@@ -399,7 +399,7 @@ export default function HomePage() {
             <div className="relative">
               <Link href={f.href}>
                 <div className="flex flex-col items-center gap-1 cursor-pointer group">
-                  <div className={`w-14 h-14 rounded-2xl ${f.color} flex items-center justify-center shadow-md border border-yellow-400/20`}>
+                  <div className={`w-14 h-14 rounded-2xl ${f.color} flex items-center justify-center shadow-md border border-yellow-400/20${f.href === "/istikhara" ? " gold-tile" : ""}`}>
                     <f.icon className="w-6 h-6 text-yellow-300" />
                   </div>
                   <span className="text-xs text-center text-muted-foreground font-medium leading-tight">{tr(f.label, ui)}</span>

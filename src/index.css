@@ -300,3 +300,30 @@ body {
 }
 h2.font-serif { letter-spacing: 0.01em; }
 ::selection { background: hsl(var(--secondary) / 0.4); }
+
+/* ---- Golden shine (Istikhara) ---- */
+@keyframes goldSweep { 0% { transform: translateX(-160%) skewX(-20deg); } 55%, 100% { transform: translateX(380%) skewX(-20deg); } }
+@keyframes goldGlow {
+  0%, 100% { box-shadow: 0 0 6px 1px rgba(255, 200, 60, .45), 0 0 14px 2px rgba(255, 190, 40, .25); }
+  50% { box-shadow: 0 0 12px 3px rgba(255, 215, 90, .8), 0 0 28px 6px rgba(255, 190, 40, .4); }
+}
+@keyframes goldText { to { background-position: 200% center; } }
+.gold-tile {
+  position: relative; overflow: hidden;
+  background: linear-gradient(135deg, #7a5400 0%, #e8b923 38%, #fff2a8 52%, #d9a300 72%, #7a5400 100%) !important;
+  border: 1px solid rgba(255, 232, 150, .85) !important;
+  animation: goldGlow 2.4s ease-in-out infinite;
+}
+.gold-tile::after {
+  content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 28%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .8), transparent);
+  animation: goldSweep 3.2s ease-in-out infinite; pointer-events: none;
+}
+.gold-tile svg, .gold-tile .gold-glyph { position: relative; z-index: 1; color: #3b2600 !important; filter: drop-shadow(0 0 2px rgba(255, 240, 170, .95)); }
+.gold-text {
+  background: linear-gradient(90deg, #b8860b, #ffe27a, #fff8cf, #ffd24a, #b8860b);
+  background-size: 200% auto; -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent; animation: goldText 4s linear infinite;
+}
+.gold-card { border: 1px solid rgba(255, 215, 100, .5) !important; box-shadow: 0 0 18px -6px rgba(255, 200, 60, .55), inset 0 0 22px -12px rgba(255, 210, 90, .5); }
+@media (prefers-reduced-motion: reduce) { .gold-tile, .gold-tile::after, .gold-text { animation: none; } }
