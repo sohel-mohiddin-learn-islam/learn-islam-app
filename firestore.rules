@@ -532,5 +532,51 @@ service cloud.firestore {
         allow create, update, delete: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
       }
     }
+
+    // Digital exams. Questions are readable only after the student has started (attempt exists); answers only by the teacher.
+    match /exams/{xid} {
+      allow read: if signedIn() && (resource.data.status == 'published' || resource.data.teacherId == request.auth.uid || isAdmin());
+      allow create: if isScholar() && request.resource.data.teacherId == request.auth.uid
+                    && (!('classId' in request.resource.data) || get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.teacherId == request.auth.uid);
+      allow update, delete: if signedIn() && (isAdmin() || resource.data.teacherId == request.auth.uid);
+
+      match /questions/{qid} {
+        allow read: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/exams/$(xid)).data.teacherId == request.auth.uid
+                      || exists(/databases/$(database)/documents/exams/$(xid)/attempts/$(request.auth.uid)));
+        allow write: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/exams/$(xid)).data.teacherId == request.auth.uid);
+      }
+      match /private/{pid} {
+        allow read, write: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/exams/$(xid)).data.teacherId == request.auth.uid);
+      }
+      match /attempts/{aid} {
+        allow read: if signedIn() && (aid == request.auth.uid || isAdmin() || get(/databases/$(database)/documents/exams/$(xid)).data.teacherId == request.auth.uid);
+        // one attempt per student, only while the exam is open, and only for the class students if it is a class exam
+        allow create: if signedIn() && aid == request.auth.uid && request.resource.data.uid == request.auth.uid
+                      && request.resource.data.violations == 0
+                      && get(/databases/$(database)/documents/exams/$(xid)).data.status == 'published'
+                      && request.time.toMillis() >= get(/databases/$(database)/documents/exams/$(xid)).data.startAt
+                      && request.time.toMillis() <= get(/databases/$(database)/documents/exams/$(xid)).data.endAt
+                      && (!('classId' in get(/databases/$(database)/documents/exams/$(xid)).data)
+                          || exists(/databases/$(database)/documents/classes/$(get(/databases/$(database)/documents/exams/$(xid)).data.classId)/students/$(request.auth.uid)));
+        allow update: if signedIn() && aid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['violations', 'exited'])
+                      && (resource.data.get('exited', false) == false || request.resource.data.exited == true);
+      }
+      match /results/{rid} {
+        allow read: if signedIn() && (rid == request.auth.uid || isAdmin() || get(/databases/$(database)/documents/exams/$(xid)).data.teacherId == request.auth.uid);
+        allow write: if false;
+      }
+    }
+
+    // Digital books: a paid book's file link sits in a private document
+    match /books/{bid} {
+      allow read: if signedIn();
+      allow create: if isScholar() && request.resource.data.authorId == request.auth.uid;
+      allow update, delete: if signedIn() && (isAdmin() || resource.data.authorId == request.auth.uid);
+      match /private/{pid} {
+        allow read: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/books/$(bid)).data.authorId == request.auth.uid
+                      || exists(/databases/$(database)/documents/tickets/$(request.auth.uid + '_' + bid)));
+        allow write: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/books/$(bid)).data.authorId == request.auth.uid);
+      }
+    }
   }
 }

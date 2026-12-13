@@ -30,6 +30,18 @@ public class MainActivity extends BridgeActivity {
                     });
                 }
             }, "LiOrient");
+            // exam mode: pins the screen so Home and Recents do not work until the exam ends
+            getBridge().getWebView().addJavascriptInterface(new Object() {
+                @JavascriptInterface
+                public void pin(final boolean on) {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            try { if (on) startLockTask(); else stopLockTask(); } catch (Exception ignored) { }
+                        }
+                    });
+                }
+            }, "LiExam");
         } catch (Exception ignored) {
         }
     }

@@ -5,15 +5,15 @@ import { authedPost, checkPayment, startBrowserPayment } from "./ads";
 /* Paid sessions and paid classes. The price is set by the scholar; free is 0.
    Money goes to the app's Razorpay account; the scholar's share is tracked here and paid out by the admin. */
 export const SCHOLAR_SHARE = 0.8;
-export type Ticket = { id: string; uid: string; targetKind: "event" | "class"; targetId: string; hostId: string; title: string; amount: number; paymentId: string; createdAt: number };
+export type Ticket = { id: string; uid: string; targetKind: "event" | "class" | "book"; targetId: string; hostId: string; title: string; amount: number; paymentId: string; createdAt: number };
 
 const PENDING = "li_pending_ticket";
-export type PendingTicket = { linkId: string; kind: "event" | "class"; targetId: string; title: string; amount: number };
+export type PendingTicket = { linkId: string; kind: "event" | "class" | "book"; targetId: string; title: string; amount: number };
 export const getPendingTicket = (): PendingTicket | null => { try { return JSON.parse(localStorage.getItem(PENDING) || "null"); } catch { return null; } };
 export const setPendingTicket = (p: PendingTicket | null) => { try { p ? localStorage.setItem(PENDING, JSON.stringify(p)) : localStorage.removeItem(PENDING); } catch { /* ignore */ } };
 
-export async function startTicket(user: { email?: string | null; displayName?: string | null }, kind: "event" | "class", targetId: string, title: string, amount: number) {
-  const linkId = await startBrowserPayment(amount, `${kind === "class" ? "Class admission" : "Session ticket"}: ${title.slice(0, 60)}`, user.email, user.displayName, { kind: "ticket", toId: kind, campaignId: targetId, campaignTitle: title.slice(0, 80) });
+export async function startTicket(user: { email?: string | null; displayName?: string | null }, kind: "event" | "class" | "book", targetId: string, title: string, amount: number) {
+  const linkId = await startBrowserPayment(amount, `${kind === "class" ? "Class admission" : kind === "book" ? "Book" : "Session ticket"}: ${title.slice(0, 60)}`, user.email, user.displayName, { kind: "ticket", toId: kind, campaignId: targetId, campaignTitle: title.slice(0, 80) });
   setPendingTicket({ linkId, kind, targetId, title, amount });
   return linkId;
 }

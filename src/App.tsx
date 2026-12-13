@@ -92,6 +92,10 @@ const Names = lazy(() => import("@/pages/Names"));
 const Inheritance = lazy(() => import("@/pages/Inheritance"));
 const Events = lazy(() => import("@/pages/Events"));
 const Scholars = lazy(() => import("@/pages/Scholars"));
+const Exams = lazy(() => import("@/pages/Exams"));
+const Exam = lazy(() => import("@/pages/Exam"));
+const ExamTake = lazy(() => import("@/pages/ExamTake"));
+const Books = lazy(() => import("@/pages/Books"));
 const School = lazy(() => import("@/pages/School"));
 const SchoolId = lazy(() => import("@/pages/SchoolId"));
 const SchoolClass = lazy(() => import("@/pages/SchoolClass"));
@@ -201,6 +205,10 @@ function Router() {
           <Route path="/events" component={Events}/>
           <Route path="/live/:id" component={LivePlayer}/>
           <Route path="/scholars" component={Scholars}/>
+          <Route path="/exams" component={Exams}/>
+          <Route path="/exam/:id/take" component={ExamTake}/>
+          <Route path="/exam/:id" component={Exam}/>
+          <Route path="/books" component={Books}/>
           <Route path="/school" component={School}/>
           <Route path="/school/id" component={SchoolId}/>
           <Route path="/school/class/:cid" component={SchoolClass}/>

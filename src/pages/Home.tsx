@@ -1,6 +1,6 @@
 import { CAT_THEME, ROUTE_THEME } from "@/lib/theme";
 import { useState, useEffect } from "react";
-import { School as SchoolIcon, BookOpen, BookText, Heart, Scroll, Hand, Star, Users, Calendar, Compass, Hash, MessageCircle, Flame, Info, ListChecks, Brain, Trophy, Calculator, BookMarked, Moon, CalendarClock, RotateCcw, Languages, Lightbulb, Baby, MessageSquareQuote, MapPin, HandHeart, UsersRound, CheckCheck, Sprout, Sunrise, Landmark, Tags, Scale, CalendarDays, GraduationCap, Gift } from "lucide-react";
+import { School as SchoolIcon, FileText, Library, BookOpen, BookText, Heart, Scroll, Hand, Star, Users, Calendar, Compass, Hash, MessageCircle, Flame, Info, ListChecks, Brain, Trophy, Calculator, BookMarked, Moon, CalendarClock, RotateCcw, Languages, Lightbulb, Baby, MessageSquareQuote, MapPin, HandHeart, UsersRound, CheckCheck, Sprout, Sunrise, Landmark, Tags, Scale, CalendarDays, GraduationCap, Gift } from "lucide-react";
 import { Link } from "wouter";
 import { tr, useUi } from "@/lib/i18n";
 import { registerPlugin } from "@capacitor/core";
@@ -50,6 +50,8 @@ const features = [
   { href: "/hajj", icon: Landmark, label: "Hajj & Umrah", color: "bg-emerald-800", cat: "Learn" },
   { href: "/names", icon: Tags, label: "Islamic Names", color: "bg-emerald-700", cat: "Tools" },
   { href: "/inheritance", icon: Scale, label: "Inheritance", color: "bg-emerald-800", cat: "Tools" },
+  { href: "/exams", icon: FileText, label: "Digital Exams", color: "bg-emerald-700", cat: "Learn" },
+  { href: "/books", icon: Library, label: "Digital Books", color: "bg-emerald-800", cat: "Learn" },
   { href: "/school", icon: SchoolIcon, label: "Islamic School", color: "bg-emerald-800", cat: "Learn" },
   { href: "/events", icon: CalendarDays, label: "Events & Live", color: "bg-emerald-700", cat: "Community" },
   { href: "/scholars", icon: GraduationCap, label: "Our Scholars", color: "bg-emerald-800", cat: "Community" },
