@@ -55,11 +55,23 @@ service cloud.firestore {
     match /events/{evid} {
       allow read: if signedIn() && (resource.data.status == 'approved' || resource.data.hostId == request.auth.uid || isAdmin());
       allow create: if signedIn() && request.resource.data.hostId == request.auth.uid
-                    && (request.resource.data.status == 'pending' || (request.resource.data.status == 'approved' && isScholar()));
+                    && (request.resource.data.status == 'pending' || (request.resource.data.status == 'approved' && isScholar()))
+                    // only scholars can set a price; a class session can only be created by that class's teacher
+                    && (!('price' in request.resource.data) || isScholar())
+                    && (!('classId' in request.resource.data) || get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.teacherId == request.auth.uid);
       // the host may only add a recording link or switch the live flag on their own session
       allow update: if isAdmin() || (signedIn() && resource.data.hostId == request.auth.uid
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recordingUrl', 'liveNow', 'chatOff']));
       allow delete: if isAdmin() || (signedIn() && resource.data.hostId == request.auth.uid);
+
+      // Link and recording of paid / class sessions: only the host, a ticket holder or an enrolled student
+      match /private/{pid} {
+        allow read: if signedIn() && (isAdmin()
+          || get(/databases/$(database)/documents/events/$(evid)).data.hostId == request.auth.uid
+          || exists(/databases/$(database)/documents/tickets/$(request.auth.uid + '_' + evid))
+          || exists(/databases/$(database)/documents/classes/$(get(/databases/$(database)/documents/events/$(evid)).data.get('classId', 'none'))/students/$(request.auth.uid)));
+        allow create, update, delete: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/events/$(evid)).data.hostId == request.auth.uid);
+      }
 
       // Live chat and reactions (the host can switch chat off or delete messages)
       match /chat/{mid} {
@@ -484,6 +496,40 @@ service cloud.firestore {
       match /{any=**} {
         allow read, write: if signedIn() &&
           request.auth.uid in get(/databases/$(database)/documents/gcalls/$(callId)).data.members;
+      }
+    }
+
+    // Tickets for paid sessions and classes: written only by the payment server
+    match /tickets/{tid} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || resource.data.hostId == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    // Islamic School: classes, enrolled students and automatic attendance
+    match /classes/{cid} {
+      allow read: if signedIn();
+      allow create: if isScholar() && request.resource.data.teacherId == request.auth.uid;
+      allow update: if signedIn() && (isAdmin() || (resource.data.teacherId == request.auth.uid && request.resource.data.teacherId == request.auth.uid));
+      allow delete: if signedIn() && (isAdmin() || resource.data.teacherId == request.auth.uid);
+
+      match /students/{sid} {
+        allow read: if signedIn() && (sid == request.auth.uid || isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
+        // a student can join a FREE class on their own; paid classes are joined by the payment server
+        allow create: if signedIn() && sid == request.auth.uid && request.resource.data.uid == request.auth.uid
+                      && get(/databases/$(database)/documents/classes/$(cid)).data.get('fee', 0) == 0
+                      && get(/databases/$(database)/documents/classes/$(cid)).data.get('active', true) == true;
+        allow delete: if signedIn() && (sid == request.auth.uid || isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
+      }
+
+      match /attendance/{aid} {
+        allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
+        // the student's own join marks them present (aid is eventId_uid)
+        allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+                      && aid == request.resource.data.eventId + '_' + request.auth.uid
+                      && exists(/databases/$(database)/documents/classes/$(cid)/students/$(request.auth.uid));
+        allow update: if signedIn() && resource.data.uid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen', 'mins']);
+        // the teacher can mark or unmark anyone by hand
+        allow create, update, delete: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
       }
     }
   }

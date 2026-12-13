@@ -4,7 +4,8 @@ import Shell, { Btn, Card, Hero, inputCls } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocal } from "@/lib/local";
 import { scheduleNote, cancelNote } from "@/lib/notify";
-import { answerInSession, askInSession, createEvent, notifyFollowers, deleteEvent, deleteQA, getQA, isScholar, myEvents, pastEvents, setRecording, upcomingEvents, type EventItem, type QA } from "@/lib/events";
+import { SCHOLAR_SHARE, checkPendingTicket, getPendingTicket, myTickets, startTicket } from "@/lib/tickets";
+import { getPrivateMedia, isGated, answerInSession, askInSession, createEvent, notifyFollowers, deleteEvent, deleteQA, getQA, isScholar, myEvents, pastEvents, setRecording, upcomingEvents, type EventItem, type QA } from "@/lib/events";
 
 const fmt = (t: number) => new Date(t).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 /** Questions from the audience, each with the host's answer shown clearly underneath. */
@@ -37,11 +38,19 @@ export default function Events() {
   const [, go] = useLocation();
   const [list, setList] = useState<EventItem[] | null>(null), [mine, setMine] = useState<EventItem[]>([]), [scholar, setScholar] = useState(false);
   const [past, setPast] = useState<EventItem[] | null>(null), [tab, setTab] = useState<"live" | "soon" | "past" | "add">("soon"), [rem, setRem] = useLocal<string[]>("li_event_rem", []), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
-  const [f, setF] = useState({ kind: "masjid" as "live" | "masjid", title: "", desc: "", date: "", time: "", mins: "90", place: "", link: "" });
+  const [f, setF] = useState({ kind: "masjid" as "live" | "masjid", title: "", desc: "", date: "", time: "", mins: "90", place: "", link: "", price: "" });
+  const [tix, setTix] = useState<string[]>([]), [media, setMedia] = useState<Record<string, { link?: string; recordingUrl?: string } | null>>({}), [paying, setPaying] = useState("");
   const load = () => { upcomingEvents().then(setList).catch(() => setList([])); if (user) myEvents(user.uid).then(setMine).catch(() => {}); };
   useEffect(() => { if (tab === "past" && past === null) pastEvents().then(setPast).catch(() => setPast([])); }, [tab]);
   useEffect(() => { load(); if (user) isScholar(user.uid).then(setScholar); }, [user?.uid]);
   const now = Date.now();
+  const loadTix = () => { if (user) myTickets(user.uid).then((t) => setTix(t.map((x) => x.targetId))).catch(() => {}); };
+  useEffect(() => { loadTix(); }, [user?.uid]);
+  // Coming back from the payment page: confirm the ticket automatically.
+  useEffect(() => { if (!user || !getPendingTicket()) return; let n = 0; const t = setInterval(async () => { n++; const r = await checkPendingTicket().catch(() => "wait" as const); if (r === "paid") { clearInterval(t); setMsg("Payment received. Your ticket is ready."); loadTix(); } else if (r === "failed" || r === "none" || n > 60) { clearInterval(t); if (r === "failed") setMsg("Payment was not completed."); } }, 4000); return () => clearInterval(t); }, [user?.uid]);
+  // Link and recording of paid sessions come from a private document, only for people who may see it.
+  useEffect(() => { const all = [...(list || []), ...(past || []), ...mine]; all.forEach((e) => { if (isGated(e) && !(e.id in media) && user && (user.uid === e.hostId || tix.includes(e.id))) { setMedia((m) => ({ ...m, [e.id]: null })); getPrivateMedia(e.id).then((x) => setMedia((m) => ({ ...m, [e.id]: x }))); } }); }, [list, past, mine, tix, user?.uid]);
+  const buy = async (e: EventItem) => { if (!user) return setMsg("Please sign in."); setPaying(e.id); setMsg(""); try { await startTicket(user, "event", e.id, e.title, e.price || 0); setMsg("Complete the payment in the browser, then come back here. The ticket unlocks by itself."); } catch (x: any) { setMsg(x?.message || "Could not start the payment."); } setPaying(""); };
   const remind = async (e: EventItem) => {
     const id = hashId(e.id);
     if (rem.includes(e.id)) { cancelNote(id); setRem(rem.filter((x) => x !== e.id)); return; }
@@ -56,23 +65,26 @@ export default function Events() {
     if (f.kind === "live" && f.link.trim() && !/^https:\/\//i.test(f.link.trim())) return setMsg("The link must start with https://");
     if (f.kind === "masjid" && f.place.trim().length < 3) return setMsg("Add the masjid name or address.");
     setBusy(true); setMsg("");
-    try { const ref = await createEvent({ kind: f.kind, title: f.title.trim().slice(0, 100), desc: f.desc.trim().slice(0, 400), startAt: start, endAt: start + Math.max(15, parseInt(f.mins) || 90) * 60000, place: f.place.trim().slice(0, 120), link: f.link.trim().slice(0, 300), hostId: user.uid, hostName: user.displayName || "Host", status: scholar ? "approved" : "pending" }); if (scholar) notifyFollowers(user.uid, `${user.displayName || "Scholar"} planned a session`, `${f.title.trim().slice(0, 80)} · ${fmt(start)}`, f.kind === "live" ? `/live/${ref.id}` : "/events"); setMsg(scholar ? "Published." : "Sent. It appears after the admin checks it."); setF({ ...f, title: "", desc: "", place: "", link: "" }); load(); setTab("soon"); }
+    try { const ref = await createEvent({ kind: f.kind, title: f.title.trim().slice(0, 100), desc: f.desc.trim().slice(0, 400), startAt: start, endAt: start + Math.max(15, parseInt(f.mins) || 90) * 60000, place: f.place.trim().slice(0, 120), link: f.link.trim().slice(0, 300), ...(scholar && parseInt(f.price) > 0 ? { price: Math.min(5000, parseInt(f.price)) } : {}), hostId: user.uid, hostName: user.displayName || "Host", status: scholar ? "approved" : "pending" }); if (scholar) notifyFollowers(user.uid, `${user.displayName || "Scholar"} planned a session`, `${f.title.trim().slice(0, 80)} · ${fmt(start)}`, f.kind === "live" ? `/live/${ref.id}` : "/events"); setMsg(scholar ? "Published." : "Sent. It appears after the admin checks it."); setF({ ...f, title: "", desc: "", place: "", link: "", price: "" }); load(); setTab("soon"); }
     catch { setMsg("Could not save. Try again."); }
     setBusy(false);
   };
-  const Item = ({ e, own, old }: { e: EventItem; own?: boolean; old?: boolean }) => { const live = (e.startAt <= now && now <= e.endAt) || (!!e.liveNow && now < e.endAt + 3 * 3600000); return (
+  const Item = ({ e, own, old }: { e: EventItem; own?: boolean; old?: boolean }) => { const paid = (e.price || 0) > 0, isHost = user?.uid === e.hostId, locked = paid && !isHost && !tix.includes(e.id), cls = !!e.classId, pm = media[e.id], link = e.link || pm?.link || "", rec = e.recordingUrl || pm?.recordingUrl || ""; const live = (e.startAt <= now && now <= e.endAt) || (!!e.liveNow && now < e.endAt + 3 * 3600000); return (
     <Card className={live ? "border-emerald-400/60" : ""}>
-      <div className="flex items-start gap-2"><span className="text-2xl">{e.kind === "live" ? "🎙️" : "🕌"}</span><div className="flex-1 min-w-0"><p className="font-bold">{e.title}</p><p className="text-xs text-white/55">{fmt(e.startAt)} · by {e.hostName}</p></div>{live && <span className="rounded-full bg-emerald-400 text-black text-xs font-bold px-2 py-0.5">LIVE</span>}{own && <span className="text-xs text-white/45">{e.status}</span>}</div>
+      <div className="flex items-start gap-2"><span className="text-2xl">{e.kind === "live" ? "🎙️" : "🕌"}</span><div className="flex-1 min-w-0"><p className="font-bold">{e.title}</p><p className="text-xs text-white/55">{fmt(e.startAt)} · by {e.hostName}</p></div>{paid ? <span className="rounded-full bg-amber-400 text-black text-xs font-bold px-2 py-0.5">₹{e.price}</span> : e.kind === "live" && <span className="rounded-full bg-white/15 text-xs px-2 py-0.5">Free</span>}{cls && <span className="rounded-full bg-sky-400 text-black text-xs font-bold px-2 py-0.5">🏫 Class</span>}{live && <span className="rounded-full bg-emerald-400 text-black text-xs font-bold px-2 py-0.5">LIVE</span>}{own && <span className="text-xs text-white/45">{e.status}</span>}</div>
       {e.place && <p className="text-sm mt-2">📍 {e.place}</p>}{e.desc && <p className="text-sm text-white/75 mt-1 whitespace-pre-wrap">{e.desc}</p>}
       <div className="flex gap-2 mt-3 flex-wrap">
-        {e.kind === "live" && !old && now >= e.startAt - 30 * 60000 && <button onClick={() => go(`/live/${e.id}`)} className="rounded-full px-4 py-1.5 text-sm font-bold text-white bg-red-500">{user?.uid === e.hostId ? "🔴 Go live" : live || e.liveNow ? "▶ Watch live in the app" : "Open live room"}</button>}
-        {e.link && !old && <a href={e.link} target="_blank" rel="noreferrer" className="rounded-full px-4 py-1.5 text-sm font-bold text-black" style={{ background: "linear-gradient(90deg,#34d399,#a3e635)" }}>{live ? "Join now" : "Open link"}</a>}
+        {locked && !old && e.endAt > now && <button disabled={paying === e.id} onClick={() => buy(e)} className="rounded-full px-4 py-1.5 text-sm font-bold text-black bg-amber-400">🎟 Buy ticket ₹{e.price}</button>}
+        {cls && !isHost && <button onClick={() => go(`/school/class/${e.classId}`)} className="rounded-full px-4 py-1.5 text-sm font-bold text-black bg-sky-400">🏫 Open class</button>}
+        {!locked && e.kind === "live" && !old && now >= e.startAt - 30 * 60000 && <button onClick={() => go(`/live/${e.id}`)} className="rounded-full px-4 py-1.5 text-sm font-bold text-white bg-red-500">{user?.uid === e.hostId ? "🔴 Go live" : live || e.liveNow ? "▶ Watch live in the app" : "Open live room"}</button>}
+        {link && !old && !locked && <a href={link} target="_blank" rel="noreferrer" className="rounded-full px-4 py-1.5 text-sm font-bold text-black" style={{ background: "linear-gradient(90deg,#34d399,#a3e635)" }}>{live ? "Join now" : "Open link"}</a>}
         {e.place && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.place)}`} target="_blank" rel="noreferrer" className="rounded-full bg-white/10 px-4 py-1.5 text-sm">Map</a>}
         {!own && e.endAt > now && <button onClick={() => remind(e)} className={`rounded-full px-4 py-1.5 text-sm ${rem.includes(e.id) ? "bg-emerald-400 text-black font-semibold" : "bg-white/10"}`}>{rem.includes(e.id) ? "🔔 On" : "🔕 Remind me"}</button>}
         {(own || user?.uid === e.hostId) && <button onClick={async () => { if (confirm("Delete this event?")) { await deleteEvent(e.id).catch(() => {}); load(); } }} className="text-xs text-white/40 underline px-2">Delete</button>}
       </div>
-      {old && e.recordingUrl && <a href={e.recordingUrl} target="_blank" rel="noreferrer" className="inline-block mt-3 rounded-full px-4 py-1.5 text-sm font-bold text-black" style={{ background: "linear-gradient(90deg,#34d399,#a3e635)" }}>▶ Watch the recording</a>}
-      {old && user?.uid === e.hostId && <button onClick={async () => { const u = prompt("Paste the recording link (https://…)"); if (u && /^https:\/\//i.test(u.trim())) { await setRecording(e.id, u.trim()).catch(() => {}); pastEvents().then(setPast); } }} className="block text-xs underline text-white/50 mt-2">{e.recordingUrl ? "Change recording link" : "Add recording link"}</button>}
+      {old && locked && <button disabled={paying === e.id} onClick={() => buy(e)} className="mt-3 rounded-full px-4 py-1.5 text-sm font-bold text-black bg-amber-400">🎟 Buy to watch the recording ₹{e.price}</button>}
+      {old && rec && !locked && <a href={rec} target="_blank" rel="noreferrer" className="inline-block mt-3 rounded-full px-4 py-1.5 text-sm font-bold text-black" style={{ background: "linear-gradient(90deg,#34d399,#a3e635)" }}>▶ Watch the recording</a>}
+      {old && user?.uid === e.hostId && <button onClick={async () => { const u = prompt("Paste the recording link (https://…)"); if (u && /^https:\/\//i.test(u.trim())) { await setRecording(e.id, u.trim(), isGated(e)).catch(() => {}); setMedia((m) => { const c = { ...m }; delete c[e.id]; return c; }); pastEvents().then(setPast); } }} className="block text-xs underline text-white/50 mt-2">{rec ? "Change recording link" : "Add recording link"}</button>}
       {e.kind === "live" && !own && (e.startAt <= now || old) && <QABox e={e} past={!!old} />}
     </Card>); };
   return (
@@ -90,6 +102,7 @@ export default function Events() {
           <div className="flex gap-2"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inputCls} /><input type="time" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} className={inputCls} /></div>
           <input value={f.mins} inputMode="numeric" onChange={(e) => setF({ ...f, mins: e.target.value.replace(/\D/g, "") })} placeholder="Length in minutes" className={inputCls} />
           {f.kind === "masjid" ? <input value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} placeholder="Masjid name and address" className={inputCls} /> : <input value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} placeholder="Optional: YouTube live link. Leave empty to stream inside the app" className={inputCls} />}
+          {scholar && <div><input value={f.price} inputMode="numeric" onChange={(e) => setF({ ...f, price: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder="Price in ₹ (leave empty for FREE)" className={inputCls} /><p className="text-xs text-white/50 mt-1">{parseInt(f.price) > 0 ? `Viewers pay ₹${Math.min(5000, parseInt(f.price))} for the live session and the recording. You get ${Math.round(SCHOLAR_SHARE * 100)}%.` : "Free for everyone."}</p></div>}
           <Btn disabled={busy} onClick={submit} className="w-full">{busy ? "Sending…" : scholar ? "Publish" : "Send for approval"}</Btn></div></Card>}
     </Shell>
   );

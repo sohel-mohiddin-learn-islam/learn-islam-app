@@ -5,7 +5,7 @@ import { authedPost } from "./ads";
 import { pushTo } from "./notifications";
 
 /* ---------- events: live online sessions and masjid events ---------- */
-export type EventItem = { id: string; kind: "live" | "masjid"; title: string; desc: string; startAt: number; endAt: number; place: string; link: string; hostId: string; hostName: string; status: "pending" | "approved"; createdAt: number; recordingUrl?: string; liveNow?: boolean; chatOff?: boolean };
+export type EventItem = { id: string; kind: "live" | "masjid"; title: string; desc: string; startAt: number; endAt: number; place: string; link: string; hostId: string; hostName: string; status: "pending" | "approved"; createdAt: number; recordingUrl?: string; liveNow?: boolean; chatOff?: boolean; price?: number; classId?: string };
 const mapE = (s: any) => s.docs.map((d: any) => ({ id: d.id, ...d.data() })) as EventItem[];
 async function approvedAll(): Promise<EventItem[]> { return mapE(await getDocs(query(collection(db, "events"), where("status", "==", "approved"), limit(300)))); }
 /** Not yet finished (includes live now). Filtered here so no special index is needed. */
@@ -15,7 +15,10 @@ export async function pastEvents(): Promise<EventItem[]> { return (await approve
 /** Approved sessions hosted by one person (two equality filters, so no index needed). */
 export async function hostEvents(uid: string): Promise<EventItem[]> { return mapE(await getDocs(query(collection(db, "events"), where("hostId", "==", uid), where("status", "==", "approved"), limit(60)))); }
 export async function getScholar(uid: string): Promise<Scholar | null> { try { const d = await getDoc(doc(db, "scholars", uid)); return d.exists() ? (d.data() as Scholar) : null; } catch { return null; } }
-export const setRecording = (id: string, url: string) => updateDoc(doc(db, "events", id), { recordingUrl: url });
+/** Paid sessions and class sessions keep their link and recording in a private document that only buyers, students and the host can read. */
+export const isGated = (e: { price?: number; classId?: string }) => (e.price || 0) > 0 || !!e.classId;
+export const setRecording = (id: string, url: string, gated = false) => gated ? setDoc(doc(db, "events", id, "private", "media"), { recordingUrl: url }, { merge: true }) : updateDoc(doc(db, "events", id), { recordingUrl: url });
+export async function getPrivateMedia(id: string): Promise<{ link?: string; recordingUrl?: string } | null> { try { const d = await getDoc(doc(db, "events", id, "private", "media")); return d.exists() ? (d.data() as any) : null; } catch { return null; } }
 
 /* ---------- Q&A inside a session ---------- */
 export type QA = { id: string; uid: string; name: string; text: string; createdAt: number; answer?: string; answeredBy?: string; answeredAt?: number };
@@ -25,7 +28,14 @@ export const answerInSession = (eventId: string, qid: string, answer: string, by
 export const deleteQA = (eventId: string, qid: string) => deleteDoc(doc(db, "events", eventId, "qa", qid));
 export async function myEvents(uid: string) { return mapE(await getDocs(query(collection(db, "events"), where("hostId", "==", uid), limit(30)))).sort((a, b) => b.createdAt - a.createdAt); }
 export async function pendingEvents() { return mapE(await getDocs(query(collection(db, "events"), where("status", "==", "pending"), limit(50)))).sort((a, b) => a.createdAt - b.createdAt); }
-export const createEvent = (e: Omit<EventItem, "id" | "createdAt">) => addDoc(collection(db, "events"), { ...e, createdAt: Date.now() });
+export async function createEvent(e: Omit<EventItem, "id" | "createdAt">) {
+  const gated = isGated(e);
+  const data: any = { ...e, createdAt: Date.now(), ...(gated ? { link: "" } : {}) };
+  Object.keys(data).forEach((k) => data[k] === undefined && delete data[k]);
+  const ref = await addDoc(collection(db, "events"), data);
+  if (gated && e.link) await setDoc(doc(db, "events", ref.id, "private", "media"), { link: e.link }).catch(() => {});
+  return ref;
+}
 export const approveEvent = (id: string) => updateDoc(doc(db, "events", id), { status: "approved" });
 export const deleteEvent = (id: string) => deleteDoc(doc(db, "events", id));
 
