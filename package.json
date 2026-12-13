@@ -76,16 +76,17 @@
   },
   "dependencies": {
     "@capacitor-community/text-to-speech": "^8.0.2",
-    "three": "0.170.0",
     "@capacitor/android": "^8.5.1",
     "@capacitor/app": "^8.0.0",
+    "@capacitor/browser": "^8.0.0",
     "@capacitor/cli": "^8.5.1",
     "@capacitor/core": "^8.5.1",
-    "@capacitor/local-notifications": "^8.3.1",
-    "@capacitor/browser": "^8.0.0",
-    "@capacitor/push-notifications": "^8.0.0",
     "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/local-notifications": "^8.3.1",
+    "@capacitor/push-notifications": "^8.0.0",
+    "@capacitor/share": "^8.0.0",
     "livekit-client": "^2.15.0",
-    "@capacitor/share": "^8.0.0"
+    "qrcode": "^1.5.4",
+    "three": "0.170.0"
   }
 }

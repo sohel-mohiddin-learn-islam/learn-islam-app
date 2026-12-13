@@ -1,0 +1,107 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useRoute } from "wouter";
+import Shell, { Btn, Card, inputCls } from "@/components/Shell";
+import { useAuth } from "@/contexts/AuthContext";
+import { deleteEvent } from "@/lib/events";
+import { callStudents, classSessions, classStudents, createSession, deleteClass, getClass, getStudent, joinFreeClass, leaveClass, myAttendance, setClassActive, type Attend, type SClass, type Student } from "@/lib/school";
+import { checkPendingTicket, getPendingTicket, startTicket } from "@/lib/tickets";
+import type { EventItem } from "@/lib/events";
+
+const fmt = (t: number) => new Date(t).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+export default function SchoolClass() {
+  const [, p] = useRoute("/school/class/:cid");
+  const cid = p?.cid || "";
+  const { user } = useAuth();
+  const [, go] = useLocation();
+  const [c, setC] = useState<SClass | null | undefined>(undefined), [me, setMe] = useState<Student | null>(null), [sess, setSess] = useState<EventItem[]>([]), [stu, setStu] = useState<Student[]>([]), [att, setAtt] = useState<Attend[]>([]);
+  const [msg, setMsg] = useState(""), [busy, setBusy] = useState(false), [f, setF] = useState({ title: "", date: "", time: "", mins: "60" }), [call, setCall] = useState<{ id: string; done: number; total: number } | null>(null);
+  const stopRef = useRef(false);
+  const teacher = !!user && c?.teacherId === user.uid;
+  const load = async () => {
+    const co = await getClass(cid); setC(co); if (!co) return;
+    classSessions(cid).then(setSess).catch(() => {});
+    if (user) {
+      getStudent(cid, user.uid).then(setMe);
+      if (co.teacherId === user.uid) classStudents(cid).then(setStu).catch(() => {}); else myAttendance(cid, user.uid).then(setAtt).catch(() => {});
+    }
+  };
+  useEffect(() => { load().catch(() => setC(null)); }, [cid, user?.uid]);
+  // Coming back from paying the admission fee
+  useEffect(() => { if (!user || !getPendingTicket()) return; let n = 0; const t = setInterval(async () => { n++; const r = await checkPendingTicket().catch(() => "wait" as const); if (r === "paid") { clearInterval(t); setMsg("Payment received. Welcome to the class!"); load(); } else if (r === "failed" || r === "none" || n > 60) clearInterval(t); }, 4000); return () => clearInterval(t); }, [user?.uid]);
+  useEffect(() => () => { stopRef.current = true; }, []);
+  if (c === undefined) return <Shell title="Class"><p className="text-white/60">Loading…</p></Shell>;
+  if (!c) return <Shell title="Class"><Card><p>Class not found.</p><Link href="/school" className="underline">Islamic School</Link></Card></Shell>;
+  const now = Date.now();
+  const join = async () => {
+    if (!user) return setMsg("Please sign in first.");
+    setBusy(true); setMsg("");
+    try {
+      if (c.fee > 0) { await startTicket(user, "class", c.id, c.title, c.fee); setMsg("Complete the payment in the browser, then come back. You will be added by itself."); }
+      else { await joinFreeClass(cid, user); await load(); }
+    } catch (x: any) { setMsg(x?.message || "Could not join."); }
+    setBusy(false);
+  };
+  const addSession = async () => {
+    const start = new Date(`${f.date}T${f.time || "00:00"}`).getTime();
+    if (f.title.trim().length < 3 || !f.date || !start || start < Date.now() - 3600000) return setMsg("Add a topic and a future date and time.");
+    setBusy(true); setMsg("");
+    try { await createSession(c, f.title.trim().slice(0, 100), start, Math.max(15, parseInt(f.mins) || 60)); setF({ ...f, title: "" }); setMsg("Session added."); load(); } catch { setMsg("Could not add. Check the Firestore rules are published."); }
+    setBusy(false);
+  };
+  const doCall = async (e: EventItem) => {
+    if (!stu.length) return setMsg("No students have joined yet.");
+    stopRef.current = false; setCall({ id: e.id, done: 0, total: stu.length });
+    const n = await callStudents(c, e, stu, (done, total) => setCall({ id: e.id, done, total }), () => stopRef.current);
+    setMsg(`School bell sent to ${n} student${n === 1 ? "" : "s"}.`); setCall(null);
+  };
+  const Session = ({ e }: { e: EventItem }) => {
+    const live = (e.startAt <= now && now <= e.endAt) || (!!e.liveNow && now < e.endAt + 3 * 3600000), over = e.endAt < now;
+    const was = att.some((a) => a.eventId === e.id);
+    return (
+      <Card className={live ? "border-emerald-400/60" : ""}>
+        <div className="flex items-start gap-2"><div className="flex-1 min-w-0"><p className="font-bold">{e.title}</p><p className="text-xs text-white/55">{fmt(e.startAt)} · {Math.round((e.endAt - e.startAt) / 60000)} min</p></div>
+          {live && <span className="rounded-full bg-emerald-400 text-black text-xs font-bold px-2 py-0.5">LIVE</span>}
+          {!teacher && me && e.startAt <= now && <span className={`rounded-full text-xs font-bold px-2 py-0.5 ${was ? "bg-emerald-400/20 text-emerald-300" : over ? "bg-red-500/20 text-red-300" : "bg-white/10 text-white/60"}`}>{was ? "Present ✓" : over ? "Absent" : "Not joined"}</span>}</div>
+        <div className="flex gap-2 mt-3 flex-wrap">
+          {(teacher || me) && !over && <button onClick={() => go(`/live/${e.id}`)} className="rounded-full px-4 py-1.5 text-sm font-bold text-white bg-red-500">{teacher ? "🔴 Start class" : "▶ Join class"}</button>}
+          {teacher && !over && <button disabled={!!call} onClick={() => doCall(e)} className="rounded-full px-4 py-1.5 text-sm font-bold text-black bg-amber-400">🔔 {call?.id === e.id ? `Calling ${call.done}/${call.total}…` : "Call students"}</button>}
+          {teacher && <button onClick={() => go(`/school/attendance/${cid}/${e.id}`)} className="rounded-full px-4 py-1.5 text-sm font-bold text-black bg-sky-400">📋 Attendance</button>}
+          {over && (teacher || me) && <button onClick={() => go("/events")} className="rounded-full bg-white/10 px-4 py-1.5 text-sm">Recording (Events → Past)</button>}
+          {teacher && <button onClick={async () => { if (confirm("Delete this session?")) { await deleteEvent(e.id).catch(() => {}); load(); } }} className="text-xs text-white/40 underline px-2">Delete</button>}
+        </div>
+      </Card>
+    );
+  };
+  const upcoming = sess.filter((e) => e.endAt >= now), done = sess.filter((e) => e.endAt < now).reverse();
+  const pastN = sess.filter((e) => e.startAt <= now).length, presentN = sess.filter((e) => e.startAt <= now && att.some((a) => a.eventId === e.id)).length;
+  return (
+    <Shell title="Class">
+      <Card>
+        <p className="text-xl font-bold">🏫 {c.title}</p><p className="text-xs text-white/55 mt-1">by {c.teacherName}{c.schedule ? ` · ${c.schedule}` : ""}</p>
+        {c.desc && <p className="text-sm text-white/80 mt-2 whitespace-pre-wrap">{c.desc}</p>}
+        <p className="mt-2"><span className={`rounded-full text-xs font-bold px-2 py-0.5 ${c.fee > 0 ? "bg-amber-400 text-black" : "bg-emerald-400 text-black"}`}>{c.fee > 0 ? `Admission ₹${c.fee}` : "Free class"}</span>{c.active === false && <span className="ml-2 text-xs text-red-300">Admissions closed</span>}</p>
+        {!teacher && !me && c.active !== false && <Btn disabled={busy} onClick={join} className="w-full mt-3" style={{ background: "linear-gradient(90deg,#38bdf8,#34d399)" }}>{c.fee > 0 ? `Join this class · pay ₹${c.fee}` : "Join this class (free)"}</Btn>}
+        {me && !teacher && <div className="mt-3 flex items-center gap-2"><span className="text-sm text-emerald-300 font-semibold flex-1">✓ You are enrolled · attendance {pastN ? Math.round((presentN / pastN) * 100) : 0}%</span><Link href="/school/id" className="rounded-full bg-white text-black font-bold text-sm px-3 py-1.5">🪪 My ID</Link>{c.fee === 0 && <button onClick={async () => { if (confirm("Leave this class?")) { await leaveClass(cid, user!.uid).catch(() => {}); load(); } }} className="text-xs text-white/40 underline">Leave</button>}</div>}
+        {msg && <p className="text-sm text-amber-300 mt-3">{msg}</p>}
+      </Card>
+
+      {teacher && <Card>
+        <p className="font-bold mb-2">Schedule a class session</p>
+        <div className="space-y-2"><input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Topic (e.g. Lesson 3: Makharij)" className={inputCls} />
+          <div className="flex gap-2"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inputCls} /><input type="time" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} className={inputCls} /></div>
+          <input value={f.mins} inputMode="numeric" onChange={(e) => setF({ ...f, mins: e.target.value.replace(/\D/g, "") })} placeholder="Length in minutes" className={inputCls} />
+          <Btn disabled={busy} onClick={addSession} className="w-full">Add session</Btn></div>
+        <div className="flex gap-2 mt-3 text-xs"><button onClick={async () => { await setClassActive(cid, c.active === false).catch(() => {}); load(); }} className="rounded-full bg-white/10 px-3 py-1.5">{c.active === false ? "Open admissions" : "Close admissions"}</button><button onClick={async () => { if (confirm("Delete this whole class?")) { await deleteClass(cid).catch(() => {}); go("/school"); } }} className="rounded-full bg-white/10 px-3 py-1.5 text-red-300">Delete class</button></div>
+      </Card>}
+
+      <p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-2 px-1">Upcoming sessions</p>
+      {upcoming.length === 0 && <p className="text-white/60 text-center py-4 text-sm">No upcoming sessions.</p>}
+      {upcoming.map((e) => <Session key={e.id} e={e} />)}
+      {done.length > 0 && <><p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-3 px-1">Past sessions</p>{done.map((e) => <Session key={e.id} e={e} />)}</>}
+
+      {teacher && <><p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-3 px-1">Students ({stu.length})</p>
+        <Card>{stu.length === 0 && <p className="text-sm text-white/60">No students yet.</p>}{stu.map((s) => <div key={s.id} className="flex items-center gap-2 py-1.5 text-sm"><span className="flex-1 truncate">{s.name}</span><span className="text-xs text-white/40">{s.paid ? "paid" : "free"}</span><button onClick={async () => { if (confirm(`Remove ${s.name}?`)) { await leaveClass(cid, s.uid).catch(() => {}); load(); } }} className="text-xs text-white/40 underline">Remove</button></div>)}</Card></>}
+    </Shell>
+  );
+}

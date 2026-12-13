@@ -5,7 +5,7 @@ export const ROUTE_THEME: Record<string, ThemeName> = {
   "/istikhara": "gold", "/asmaul-husna": "gold", "/hajj": "gold",
   "/karbala": "blood",
   "/learn": "emerald", "/read-quran": "emerald", "/surahs": "emerald", "/memorize": "emerald", "/khatam": "emerald",
-  "/duas": "sky", "/arabic": "sky", "/ask-scholar": "sky", "/prayer-tracker": "sky",
+  "/duas": "sky", "/school": "sky", "/arabic": "sky", "/ask-scholar": "sky", "/prayer-tracker": "sky",
   "/courses": "indigo", "/ramadan": "indigo", "/islamic-dates": "indigo", "/circles": "indigo", "/scholars": "indigo", "/calendar": "indigo",
   "/flashcards": "violet", "/qaza": "violet", "/dua-requests": "violet", "/invites": "violet",
   "/kid-stories": "rose", "/kids-mode": "rose", "/kids": "rose", "/charity": "rose", "/events": "rose",

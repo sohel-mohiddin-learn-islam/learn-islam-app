@@ -92,6 +92,10 @@ const Names = lazy(() => import("@/pages/Names"));
 const Inheritance = lazy(() => import("@/pages/Inheritance"));
 const Events = lazy(() => import("@/pages/Events"));
 const Scholars = lazy(() => import("@/pages/Scholars"));
+const School = lazy(() => import("@/pages/School"));
+const SchoolId = lazy(() => import("@/pages/SchoolId"));
+const SchoolClass = lazy(() => import("@/pages/SchoolClass"));
+const SchoolAttendance = lazy(() => import("@/pages/SchoolAttendance"));
 const ScholarProfile = lazy(() => import("@/pages/ScholarProfile"));
 const Invites = lazy(() => import("@/pages/Invites"));
 const Memorize = lazy(() => import("@/pages/Memorize"));
@@ -197,6 +201,10 @@ function Router() {
           <Route path="/events" component={Events}/>
           <Route path="/live/:id" component={LivePlayer}/>
           <Route path="/scholars" component={Scholars}/>
+          <Route path="/school" component={School}/>
+          <Route path="/school/id" component={SchoolId}/>
+          <Route path="/school/class/:cid" component={SchoolClass}/>
+          <Route path="/school/attendance/:cid/:eid" component={SchoolAttendance}/>
           <Route path="/invites" component={Invites}/>
           <Route path="/challenge" component={ChallengePage}/>
           <Route path="/earnings" component={Earnings}/>

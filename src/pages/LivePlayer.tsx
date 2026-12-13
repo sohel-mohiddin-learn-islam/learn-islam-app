@@ -3,6 +3,7 @@ import { useRoute, useLocation } from "wouter";
 import Shell, { Btn, Card } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { authedPost } from "@/lib/ads";
+import { markPresent } from "@/lib/school";
 import { getEvent, grantSpeak, notifyFollowers, lowerHand, raiseHand, sendChat, setChatOff, setLiveNow, type EventItem } from "@/lib/events";
 import { shareContent } from "@/lib/share";
 import { ChatTab, HandsTab, PollTab, useLiveData } from "@/components/LiveExtras";
@@ -30,6 +31,12 @@ export default function LivePlayer() {
   const roomRef = useRef<any>(null), lkRef = useRef<LK | null>(null), boxRef = useRef<HTMLDivElement>(null), audioBox = useRef<HTMLDivElement>(null);
   useEffect(() => { getEvent(id).then((e) => { setEv(e); setChatOffS(!!e?.chatOff); }).catch(() => setEv(null)); }, [id]);
   const host = !!user && ev?.hostId === user.uid;
+  // School class: being inside the live room marks the student present, and keeps "last seen" fresh.
+  useEffect(() => {
+    if (state !== "live" || !ev?.classId || !user || host) return;
+    const ping = () => markPresent(ev.classId!, ev.id, user).catch(() => {});
+    ping(); const t = setInterval(ping, 60000); return () => clearInterval(t);
+  }, [state, ev?.classId, user?.uid, host]);
   const lockUp = (on: boolean) => { try { (window as any).LiOrient?.lock(on); } catch { /* */ } };
   useEffect(() => () => { lockUp(false); try { wake.current?.release(); } catch { /* */ } try { roomRef.current?.disconnect(); } catch { /* */ } }, []);
 
