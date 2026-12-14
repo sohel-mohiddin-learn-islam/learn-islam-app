@@ -18,7 +18,7 @@ export default function ExamTake() {
   const [, go] = useLocation();
   const [exam, setExam] = useState<Exam | null>(null), [att, setAtt] = useState<Attempt | null>(null), [qs, setQs] = useState<(Question & { map: number[] })[]>([]);
   const [ans, setAns] = useState<Record<string, number>>({}), [i, setI] = useState(0), [left, setLeft] = useState(0), [ask, setAsk] = useState(false), [warn, setWarn] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("");
-  const [res, setRes] = useState<{ score: number; total: number; percent: number; passed: boolean; late?: boolean } | null>(null);
+  const [res, setRes] = useState<{ ok: boolean } | null>(null);
   const [leaves, setLeaves] = useState(0);
   const offset = useRef(0), done = useRef(false), key = `liex_${id}`, ansRef = useRef<Record<string, number>>({});
   ansRef.current = ans;
@@ -76,11 +76,9 @@ export default function ExamTake() {
 
   if (res) return (
     <div className={box + " flex items-center justify-center p-6"}><div className="text-center max-w-sm">
-      <p className="text-6xl">{res.passed ? "🎉" : "📘"}</p>
-      <p className="text-2xl font-extrabold mt-3">{res.passed ? "Passed" : "Exam finished"}</p>
-      <p className="text-5xl font-extrabold mt-3" style={{ color: res.passed ? "#6ee7b7" : "#fca5a5" }}>{res.percent}%</p>
-      <p className="text-white/70 mt-1">{res.score} of {res.total} correct</p>
-      {res.late && <p className="text-amber-300 text-sm mt-2">Time was over, so this paper was not counted.</p>}
+      <p className="text-6xl">✅</p>
+      <p className="text-2xl font-extrabold mt-3">Exam submitted</p>
+      <p className="text-white/70 mt-2 text-sm">Your answers are saved. Your teacher will make the results live soon, and you will get a notification.</p>
       <button onClick={() => go(`/exam/${id}`)} className="mt-6 w-full rounded-2xl bg-white text-black font-bold py-3">Done</button>
     </div></div>
   );

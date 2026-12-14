@@ -562,7 +562,8 @@ service cloud.firestore {
                       && (resource.data.get('exited', false) == false || request.resource.data.exited == true);
       }
       match /results/{rid} {
-        allow read: if signedIn() && (rid == request.auth.uid || isAdmin() || get(/databases/$(database)/documents/exams/$(xid)).data.teacherId == request.auth.uid);
+        // students see their own result only after the scholar makes results live
+        allow read: if signedIn() && ((rid == request.auth.uid && get(/databases/$(database)/documents/exams/$(xid)).data.get('resultsLive', false) == true) || isAdmin() || get(/databases/$(database)/documents/exams/$(xid)).data.teacherId == request.auth.uid);
         allow write: if false;
       }
     }

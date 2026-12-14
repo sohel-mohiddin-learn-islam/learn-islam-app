@@ -4,6 +4,9 @@ import Shell, { Btn, Card, inputCls } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { deleteExam, examResults, getAttempt, getExam, getResult, loadForEdit, saveQuestions, setExamStatus, startAttempt, type Attempt, type Exam as E, type Result } from "@/lib/exams";
 import { classStudents, getStudent, type Student } from "@/lib/school";
+import { ADMIN_EMAIL } from "@/lib/ads";
+import { pushTo } from "@/lib/notifications";
+import { setResultsLive } from "@/lib/exams";
 
 type Item = { id?: string; q: string; o: string[]; a: number };
 const blank = (): Item => ({ q: "", o: ["", "", "", ""], a: 0 });
@@ -16,10 +19,11 @@ export default function Exam() {
   const [, go] = useLocation();
   const [e, setE] = useState<E | null | undefined>(undefined), [att, setAtt] = useState<Attempt | null>(null), [res, setRes] = useState<Result | null>(null), [ok, setOk] = useState(true), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
   const [items, setItems] = useState<Item[]>([]), [oldIds, setOldIds] = useState<string[]>([]), [results, setResults] = useState<Result[]>([]), [stu, setStu] = useState<Student[]>([]), [tab, setTab] = useState<"paper" | "results">("paper");
-  const teacher = !!user && e?.teacherId === user.uid;
+  const teacher = !!user && (e?.teacherId === user.uid || user.email === ADMIN_EMAIL);
+  const [call, setCall] = useState("");
   const load = async () => {
     const ex = await getExam(id); setE(ex); if (!ex || !user) return;
-    if (ex.teacherId === user.uid) { loadForEdit(id).then((l) => { setItems(l.map((x) => ({ id: x.q.id, q: x.q.q, o: x.q.o, a: x.a }))); setOldIds(l.map((x) => x.q.id)); }).catch(() => {}); examResults(id).then(setResults).catch(() => {}); if (ex.classId) classStudents(ex.classId).then(setStu).catch(() => {}); }
+    if (ex.teacherId === user.uid || user.email === ADMIN_EMAIL) { loadForEdit(id).then((l) => { setItems(l.map((x) => ({ id: x.q.id, q: x.q.q, o: x.q.o, a: x.a }))); setOldIds(l.map((x) => x.q.id)); }).catch(() => {}); examResults(id).then(setResults).catch(() => {}); if (ex.classId) classStudents(ex.classId).then(setStu).catch(() => {}); }
     else { getAttempt(id, user.uid).then(setAtt); getResult(id, user.uid).then(setRes); if (ex.classId) getStudent(ex.classId, user.uid).then((s) => setOk(!!s)); }
   };
   useEffect(() => { load().catch(() => setE(null)); }, [id, user?.uid]);
@@ -33,6 +37,22 @@ export default function Exam() {
     if (publish && items.length < 1) return setMsg("Add at least one question.");
     setBusy(true); setMsg("");
     try { await saveQuestions(id, items, oldIds); if (publish) await setExamStatus(id, "published"); setMsg(publish ? "Published. Students can see it now." : "Saved."); await load(); } catch { setMsg("Could not save. Check the Firestore rules are published."); }
+    setBusy(false);
+  };
+  const announce = async (live: boolean) => {
+    if (!user) return;
+    if (!confirm(live ? "Make the results live? Every student will get a notification." : "Hide the results from students again?")) return;
+    setBusy(true); setMsg("");
+    try {
+      await setResultsLive(id, live); await load();
+      if (live) {
+        const targets = new Map<string, string>();
+        results.forEach((r) => targets.set(r.uid, r.name)); stu.forEach((x) => targets.set(x.uid, x.name));
+        const list = [...targets.keys()]; let n = 0;
+        for (const uid of list) { setCall(`Sending notifications ${n}/${list.length}…`); await pushTo(uid, "📝 Exam results are live!", `${e.title}: your result is ready. Open the app and check your marks.`, `/exam/${id}`); n++; if (n < list.length) await new Promise((r) => setTimeout(r, 1050)); }
+        setCall(""); setMsg(`Results are live. ${n} student${n === 1 ? "" : "s"} notified.`);
+      } else setMsg("Results are hidden again.");
+    } catch { setMsg("Could not change. Check the Firestore rules are published."); setCall(""); }
     setBusy(false);
   };
   const start = async () => {
@@ -53,8 +73,8 @@ export default function Exam() {
       </Card>
 
       {!teacher && <>
-        {res ? <Card className="text-center"><p className="text-5xl">{res.passed ? "🎉" : "📘"}</p><p className="text-3xl font-extrabold mt-2" style={{ color: res.passed ? "#6ee7b7" : "#fca5a5" }}>{res.percent}%</p><p className="text-sm text-white/70">{res.score} of {res.total} correct · {res.passed ? "Passed" : "Not passed"}</p></Card>
-          : att ? <Card><p className="text-sm">{att.exited ? "You left this exam, so you can not enter it again." : "You already started this exam."}</p>{!att.exited && Date.now() < att.startedAt + e.mins * 60000 && <Btn onClick={() => go(`/exam/${id}/take`)} className="w-full mt-3">Resume the exam</Btn>}{(att.exited || Date.now() >= att.startedAt + e.mins * 60000) && <Btn onClick={() => go(`/exam/${id}/take`)} className="w-full mt-3">Send my answers / see result</Btn>}</Card>
+        {res && e.resultsLive ? <Card className="text-center"><p className="text-5xl">{res.passed ? "🎉" : "📘"}</p><p className="text-3xl font-extrabold mt-2" style={{ color: res.passed ? "#6ee7b7" : "#fca5a5" }}>{res.percent}%</p><p className="text-sm text-white/70">{res.score} of {res.total} correct · {res.passed ? "Passed" : "Not passed"}</p></Card>
+          : att ? <Card><p className="text-sm">{e.resultsLive ? "Your result is not available." : att.exited ? "You left this exam, so you can not enter it again. Your paper is submitted and the result will be announced." : Date.now() >= att.startedAt + e.mins * 60000 ? "Your paper is submitted. Results are hidden until your teacher makes them live. You will get a notification." : "You already started this exam."}</p>{!att.exited && !e.resultsLive && Date.now() < att.startedAt + e.mins * 60000 && <Btn onClick={() => go(`/exam/${id}/take`)} className="w-full mt-3">Resume the exam</Btn>}{!e.resultsLive && (att.exited || Date.now() >= att.startedAt + e.mins * 60000) && <button onClick={() => go(`/exam/${id}/take`)} className="block mt-3 text-xs underline text-white/50">Not sure it was sent? Send my answers again</button>}</Card>
           : <Card>
             <p className="font-semibold mb-2">Rules</p>
             <ul className="text-sm text-white/80 space-y-1.5 list-disc pl-5"><li>The timer starts when you press Start and cannot be paused.</li><li>Questions and options are mixed for every student.</li><li>Screenshots are blocked and the screen is pinned. The Home button will not work.</li><li>Back asks "Leave the exam?". If you leave, you can not enter this exam again.</li><li>If you switch away from the app 3 times your paper is submitted automatically.</li></ul>
@@ -76,11 +96,11 @@ export default function Exam() {
           <div className="flex gap-2"><Btn disabled={busy} onClick={() => save(false)} className="flex-1" style={{ background: "#e5e7eb" }}>Save draft</Btn><Btn disabled={busy} onClick={() => save(true)} className="flex-1" style={{ background: "linear-gradient(90deg,#34d399,#a3e635)" }}>{e.status === "published" ? "Save changes" : "Publish"}</Btn></div>
           <button onClick={async () => { if (confirm("Delete this exam and all results?")) { await deleteExam(id).catch(() => {}); go("/exams"); } }} className="block mx-auto text-xs text-red-300 underline mt-4">Delete exam</button>
         </>}
-        {tab === "results" && <Card>
+        {tab === "results" && <><Card><p className="font-bold">{e.resultsLive ? "✅ Results are live for students" : "🔒 Results are hidden from students"}</p><p className="text-xs text-white/55 mt-1">Only you and the admin can see marks now. When you make them live, every student gets a notification.</p>{call && <p className="text-sm text-amber-300 mt-2">{call}</p>}<div className="flex gap-2 mt-3">{!e.resultsLive ? <Btn disabled={busy || results.length === 0} onClick={() => announce(true)} className="flex-1" style={{ background: "linear-gradient(90deg,#34d399,#a3e635)" }}>📢 Make results live</Btn> : <><Btn disabled={busy} onClick={() => announce(true)} className="flex-1" style={{ background: "#fde68a" }}>🔔 Notify again</Btn><button disabled={busy} onClick={() => announce(false)} className="px-4 rounded-2xl bg-white/10 text-sm">Hide</button></>}</div></Card><Card>
           {results.length === 0 && <p className="text-sm text-white/60">No one has submitted yet.</p>}
           {results.map((r) => <div key={r.id} className="flex items-center gap-2 py-2 border-b border-white/5 last:border-0 text-sm"><div className="flex-1 min-w-0"><p className="truncate font-semibold">{r.name}</p><p className="text-xs text-white/50">{r.score}/{r.total}{r.violations ? ` · left app ${r.violations}×` : ""}{r.exited ? " · exited early" : ""}{r.auto ? " · auto-submitted" : ""}{r.late ? " · late" : ""}</p></div><span className={`font-bold ${r.passed ? "text-emerald-300" : "text-red-300"}`}>{r.percent}%</span></div>)}
           {e.classId && stu.filter((s) => !results.some((r) => r.uid === s.uid)).length > 0 && <><p className="text-xs uppercase tracking-wider text-white/45 font-semibold mt-3 mb-1">Not written yet</p><p className="text-sm text-white/70">{stu.filter((s) => !results.some((r) => r.uid === s.uid)).map((s) => s.name).join(", ")}</p></>}
-        </Card>}
+        </Card></>}
       </>}
     </Shell>
   );

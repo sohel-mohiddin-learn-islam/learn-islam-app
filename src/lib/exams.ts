@@ -3,7 +3,7 @@ import { db } from "./firebase";
 import { authedPost } from "./ads";
 
 /* ---------- Digital exams ---------- */
-export type Exam = { id: string; title: string; desc: string; teacherId: string; teacherName: string; classId?: string; startAt: number; endAt: number; mins: number; passPct: number; status: "draft" | "published"; qCount: number; createdAt: number };
+export type Exam = { id: string; title: string; desc: string; teacherId: string; teacherName: string; classId?: string; startAt: number; endAt: number; mins: number; passPct: number; status: "draft" | "published"; qCount: number; createdAt: number; resultsLive?: boolean };
 export type Question = { id: string; order: number; q: string; o: string[] };
 export type Attempt = { uid: string; name: string; startedAt: number; violations: number; exited?: boolean };
 export type Result = { id: string; uid: string; name: string; score: number; total: number; percent: number; passed: boolean; submittedAt: number; violations: number; exited?: boolean; auto?: boolean; late?: boolean };
@@ -45,10 +45,13 @@ export async function startAttempt(id: string, u: { uid: string; displayName?: s
 export const addViolation = (id: string, uid: string) => updateDoc(doc(db, "exams", id, "attempts", uid), { violations: increment(1) });
 export const markExited = (id: string, uid: string) => updateDoc(doc(db, "exams", id, "attempts", uid), { exited: true }).catch(() => {});
 export async function getQuestions(id: string): Promise<Question[]> { return (mapD(await getDocs(query(collection(db, "exams", id, "questions"), limit(200)))) as Question[]).sort((a, b) => a.order - b.order); }
-export const submitExam = (id: string, answers: Record<string, number>, flags: { exited?: boolean; auto?: boolean }) => authedPost("/exam/submit", { examId: id, answers, ...flags }) as Promise<{ ok: boolean; score: number; total: number; percent: number; passed: boolean; late?: boolean; already?: boolean }>;
+export const submitExam = (id: string, answers: Record<string, number>, flags: { exited?: boolean; auto?: boolean }) => authedPost("/exam/submit", { examId: id, answers, ...flags }) as Promise<{ ok: boolean; already?: boolean }>;
 export async function getResult(id: string, uid: string): Promise<Result | null> { try { const d = await getDoc(doc(db, "exams", id, "results", uid)); return d.exists() ? ({ id: d.id, ...d.data() } as Result) : null; } catch { return null; } }
 export const examResults = async (id: string) => (mapD(await getDocs(query(collection(db, "exams", id, "results"), limit(500)))) as Result[]).sort((a, b) => b.percent - a.percent);
 
 /** Same shuffle for the same student: questions and options are mixed so neighbours see a different paper. */
 export function seeded(seed: string) { let h = 2166136261; for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; }; }
 export function shuffleFor<T>(arr: T[], seed: string): T[] { const r = seeded(seed), a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/** Results stay hidden from students until the scholar (or admin) makes them live. */
+export const setResultsLive = (id: string, live: boolean) => updateDoc(doc(db, "exams", id), { resultsLive: live, ...(live ? { resultsAt: Date.now() } : {}) });
