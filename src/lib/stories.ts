@@ -4,6 +4,8 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  query,
+  where,
   serverTimestamp,
   setDoc,
 } from "firebase/firestore";
@@ -50,8 +52,9 @@ export async function deleteStory(owner: string, story: Story) {
 
 async function readCollection(owner: string, col: "stories" | "closeStories"): Promise<Story[]> {
   try {
-    const snap = await getDocs(collection(db, "users", owner, col));
     const now = Date.now();
+    // only stories that have not expired are read (old ones are never downloaded)
+    const snap = await getDocs(query(collection(db, "users", owner, col), where("expiresAt", ">", now)));
     return snap.docs
       .map((d) => ({ id: d.id, ownerId: owner, closeOnly: col === "closeStories", ...(d.data() as any) }) as Story)
       .filter((s) => s.expiresAt > now);

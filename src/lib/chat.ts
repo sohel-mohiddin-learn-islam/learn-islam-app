@@ -4,6 +4,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -168,11 +169,12 @@ export function watchInbox(me: string, cb: (chats: ChatSummary[]) => void, onErr
   );
 }
 
-export function watchMessages(me: string, other: string, cb: (m: Message[]) => void, onError?: (e: any) => void): Unsubscribe {
+/** Live messages. Only the newest `max` are read (not the whole history), so long chats open fast and cost fewer reads. */
+export function watchMessages(me: string, other: string, cb: (m: Message[]) => void, onError?: (e: any) => void, max = 80): Unsubscribe {
   const id = chatIdFor(me, other);
   return onSnapshot(
-    query(collection(db, "chats", id, "messages"), orderBy("createdAt", "asc")),
-    (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any), createdAt: millis((d.data() as any).createdAt) }))),
+    query(collection(db, "chats", id, "messages"), orderBy("createdAt", "desc"), limit(max)),
+    (snap) => cb(snap.docs.slice().reverse().map((d) => ({ id: d.id, ...(d.data() as any), createdAt: millis((d.data() as any).createdAt) }))),
     onError
   );
 }

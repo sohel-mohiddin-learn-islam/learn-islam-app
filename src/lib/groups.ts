@@ -1,5 +1,5 @@
 import {
-  addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, type Unsubscribe,
+  addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, type Unsubscribe,
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { notify } from "./notifications";
@@ -81,10 +81,10 @@ export function watchGroup(gid: string, cb: (g: Group | null) => void): Unsubscr
   return onSnapshot(doc(db, "groups", gid), (d) => cb(d.exists() ? parse(d.id, d.data()) : null), () => cb(null));
 }
 
-export function watchGroupMessages(gid: string, cb: (m: Message[]) => void): Unsubscribe {
+export function watchGroupMessages(gid: string, cb: (m: Message[]) => void, max = 80): Unsubscribe {
   return onSnapshot(
-    query(collection(db, "groups", gid, "messages"), orderBy("createdAt", "asc")),
-    (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...(d.data() as any), createdAt: millis((d.data() as any).createdAt) }))),
+    query(collection(db, "groups", gid, "messages"), orderBy("createdAt", "desc"), limit(max)),
+    (snap) => cb(snap.docs.slice().reverse().map((d) => ({ id: d.id, ...(d.data() as any), createdAt: millis((d.data() as any).createdAt) }))),
     () => cb([]),
   );
 }

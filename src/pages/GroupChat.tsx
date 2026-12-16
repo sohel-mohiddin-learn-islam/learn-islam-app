@@ -20,6 +20,7 @@ export default function GroupChat() {
   const gid = params?.gid || "";
   const [g, setG] = useState<Group | null | undefined>(undefined);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [maxMsgs, setMaxMsgs] = useState(80), older = useRef(false);
   const [names, setNames] = useState<Record<string, UserProfile>>({});
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<{ id: string; from: string; text: string } | null>(null);
@@ -34,11 +35,11 @@ export default function GroupChat() {
   useEffect(() => {
     if (!user || !gid) return;
     const a = watchGroup(gid, setG);
-    const b = watchGroupMessages(gid, setMessages);
+    const b = watchGroupMessages(gid, setMessages, maxMsgs);
     const c = watchLiveCalls(user.uid, (l) => setLive(l.find((x) => x.gid === gid) || null));
     const t = setInterval(() => setTick((n) => n + 1), 15000);
     return () => { a(); b(); c(); clearInterval(t); };
-  }, [user?.uid, gid]);
+  }, [user?.uid, gid, maxMsgs]);
 
   useEffect(() => {
     g?.members.forEach((m) => { if (!names[m]) getProfile(m).then((p) => setNames((o) => ({ ...o, [m]: p }))).catch(() => {}); });
@@ -47,7 +48,7 @@ export default function GroupChat() {
   const [hiddenIds, hideMsg] = useHiddenMessages(`group_${gid}`);
   const lastOwnId = (messages.filter((x) => x.from === user?.uid).slice(-1)[0] || { id: "" }).id;
   const shown = (g && user ? visibleGroupMessages(messages, user.uid, g) : []).filter((m) => !hiddenIds.has(m.id));
-  useEffect(() => { if (user && shown.length) markGroupRead(user.uid, gid); end.current?.scrollIntoView({ behavior: "smooth" }); }, [shown.length]);
+  useEffect(() => { if (user && shown.length) markGroupRead(user.uid, gid); if (older.current) { older.current = false; return; } end.current?.scrollIntoView({ behavior: "smooth" }); }, [shown.length]);
   useEffect(() => {
     if (!user) return;
     const now = Date.now();
@@ -88,6 +89,7 @@ export default function GroupChat() {
         </button>
       )}
       <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 space-y-2" style={font ? { fontFamily: font } : undefined}>
+        {messages.length >= maxMsgs && <button onClick={() => { older.current = true; setMaxMsgs((n) => n + 80); }} className="block mx-auto rounded-full bg-muted px-4 py-1.5 text-xs">Load earlier messages</button>}
         {shown.length === 0 && <p className="text-center text-foreground/50 py-10">Say salam to the group 👋</p>}
         {shown.map((m) => {
           const mine = m.from === user.uid;

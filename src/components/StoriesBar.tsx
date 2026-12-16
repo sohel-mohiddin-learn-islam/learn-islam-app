@@ -7,19 +7,23 @@ import StoryViewer from "./StoryViewer";
 
 type Entry = { profile: UserProfile; stories: Story[] };
 
+// the last result is kept for a minute, so coming back to Home does not read everyone's stories again
+let cache: { uid: string; t: number; entries: Entry[] } | null = null;
+
 export default function StoriesBar() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const [entries, setEntries] = useState<Entry[]>(() => (cache && user && cache.uid === user.uid ? cache.entries : []));
   const [open, setOpen] = useState<Entry | null>(null);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
     if (!user) return;
     let active = true;
+    if (tick === 0 && cache && cache.uid === user.uid && Date.now() - cache.t < 60000) return; // fresh enough
     (async () => {
       const ids = await getFollowingIds(user.uid).catch(() => []);
-      const owners = [user.uid, ...ids];
+      const owners = [user.uid, ...ids.slice(0, 80)];
       const list = await Promise.all(
         owners.map(async (id) => {
           const stories = await getStories(id);
@@ -27,7 +31,9 @@ export default function StoriesBar() {
           return { profile: await getProfile(id), stories } as Entry;
         })
       );
-      if (active) setEntries(list.filter(Boolean) as Entry[]);
+      const done = list.filter(Boolean) as Entry[];
+      cache = { uid: user.uid, t: Date.now(), entries: done };
+      if (active) setEntries(done);
     })();
     return () => {
       active = false;

@@ -60,6 +60,7 @@ export default function Chat() {
   const [sending, setSending] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const [listenKey, setListenKey] = useState(0);
+  const [maxMsgs, setMaxMsgs] = useState(80), older = useRef(false);
   const [otherRead, setOtherRead] = useState(0);
   const [otherTyping, setOtherTyping] = useState(0);
   const lastTypingSent = useRef(0);
@@ -93,9 +94,9 @@ export default function Chat() {
     if (!user || !other) return;
     getProfile(other).then(setProfile).catch(() => {});
     // before the first message the chat does not exist yet, so reading it can fail: treat as empty
-    const stop = watchMessages(user.uid, other, setMessages, () => setMessages([]));
+    const stop = watchMessages(user.uid, other, setMessages, () => setMessages([]), maxMsgs);
     return stop;
-  }, [user?.uid, other, listenKey]);
+  }, [user?.uid, other, listenKey, maxMsgs]);
 
   // mark as read when opened and whenever new messages arrive while open; watch when the other person has read
   useEffect(() => {
@@ -126,6 +127,7 @@ export default function Chat() {
   }, [tick, messages.length]);
 
   useEffect(() => {
+    if (older.current) { older.current = false; return; } // loading earlier messages must not jump to the bottom
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [shown.length]);
 
@@ -168,6 +170,7 @@ export default function Chat() {
       </div>
 
       <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 space-y-2" style={fontCss ? { fontFamily: fontCss } : undefined}>
+        {messages.length >= maxMsgs && <button onClick={() => { older.current = true; setMaxMsgs((n) => n + 80); }} className="block mx-auto rounded-full bg-muted px-4 py-1.5 text-xs">Load earlier messages</button>}
         {shown.length === 0 && <p className="text-center text-foreground/50 py-10">Say salam 👋</p>}
         {shown.map((m, idx) => {
           const mine = m.from === user.uid;
