@@ -3,7 +3,7 @@ import { Link, useRoute } from "wouter";
 import Shell, { Card } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { getEvent } from "@/lib/events";
-import { classStudents, getClass, setManual, watchAttendance, type Attend, type SClass, type Student } from "@/lib/school";
+import { classStudents, getClass, schoolId, setManual, watchAttendance, type Attend, type SClass, type Student } from "@/lib/school";
 import type { EventItem } from "@/lib/events";
 
 const hm = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
@@ -21,11 +21,12 @@ export default function SchoolAttendance() {
   const by = new Map(att.map((a) => [a.uid, a]));
   const present = stu.filter((s) => by.has(s.uid)), absent = stu.filter((s) => !by.has(s.uid));
   const now = Date.now(), inClass = (a?: Attend) => !!a && now - a.lastSeen < 150000;
-  const share = () => { const t = `${c?.title} · ${e?.title}\nPresent (${present.length}): ${present.map((s) => s.name).join(", ") || "-"}\nAbsent (${absent.length}): ${absent.map((s) => s.name).join(", ") || "-"}`; navigator.clipboard?.writeText(t).catch(() => {}); alert("Copied."); };
+  const share = () => { const t = `${c?.title} · ${e?.title}\nPresent (${present.length}): ${present.map((s) => `${s.name} ${schoolId(s.uid)}`).join(", ") || "-"}\nAbsent (${absent.length}): ${absent.map((s) => s.name).join(", ") || "-"}`; navigator.clipboard?.writeText(t).catch(() => {}); alert("Copied."); };
   const Row = ({ s, a }: { s: Student; a?: Attend }) => (
     <div className="flex items-center gap-2 py-2 border-b border-white/5 last:border-0 text-sm">
       <span className={`w-2.5 h-2.5 rounded-full ${inClass(a) ? "bg-emerald-400 animate-pulse" : a ? "bg-sky-400" : "bg-red-400"}`} />
-      <div className="flex-1 min-w-0"><p className="truncate font-semibold">{s.name}</p>{a && <p className="text-xs text-white/50">{inClass(a) ? "In class now · " : "Left · "}joined {hm(a.firstJoin)}{a.mins ? ` · ${a.mins} min` : ""}{a.manual ? " · marked by teacher" : ""}</p>}</div>
+      {s.photo ? <img loading="lazy" decoding="async" src={s.photo} alt="" className="w-9 h-9 rounded-full object-cover" /> : <div className="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center">🎓</div>}
+      <div className="flex-1 min-w-0"><p className="truncate font-semibold">{s.name} <span className="ml-1 font-mono text-[11px] font-bold text-sky-300">{schoolId(s.uid)}</span></p>{a && <p className="text-xs text-white/50">{inClass(a) ? "In class now · " : "Left · "}joined {hm(a.firstJoin)}{a.mins ? ` · ${a.mins} min` : ""}{a.manual ? " · marked by teacher" : ""}</p>}</div>
       <button onClick={() => setManual(cid, eid, s, !a).catch(() => setErr("Could not change."))} className="rounded-full bg-white/10 px-3 py-1 text-xs">{a ? "Mark absent" : "Mark present"}</button>
     </div>
   );

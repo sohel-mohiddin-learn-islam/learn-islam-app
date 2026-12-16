@@ -3,7 +3,7 @@ import { Link, useLocation, useRoute } from "wouter";
 import Shell, { Btn, Card, inputCls } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { deleteEvent } from "@/lib/events";
-import { callStudents, classSessions, classStudents, createSession, deleteClass, getClass, getStudent, joinFreeClass, leaveClass, myAttendance, setClassActive, type Attend, type SClass, type Student } from "@/lib/school";
+import { schoolId, callStudents, classSessions, classStudents, createSession, deleteClass, getClass, getStudent, joinFreeClass, leaveClass, myAttendance, setClassActive, type Attend, type SClass, type Student } from "@/lib/school";
 import { checkPendingTicket, getPendingTicket, startTicket } from "@/lib/tickets";
 import type { EventItem } from "@/lib/events";
 
@@ -101,7 +101,7 @@ export default function SchoolClass() {
       {done.length > 0 && <><p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-3 px-1">Past sessions</p>{done.map((e) => <Session key={e.id} e={e} />)}</>}
 
       {teacher && <><p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-3 px-1">Students ({stu.length})</p>
-        <Card>{stu.length === 0 && <p className="text-sm text-white/60">No students yet.</p>}{stu.map((s) => <div key={s.id} className="flex items-center gap-2 py-1.5 text-sm"><span className="flex-1 truncate">{s.name}</span><span className="text-xs text-white/40">{s.paid ? "paid" : "free"}</span><button onClick={async () => { if (confirm(`Remove ${s.name}?`)) { await leaveClass(cid, s.uid).catch(() => {}); load(); } }} className="text-xs text-white/40 underline">Remove</button></div>)}</Card></>}
+        <Card>{stu.length === 0 && <p className="text-sm text-white/60">No students yet.</p>}{stu.map((s) => <div key={s.id} className="flex items-center gap-2 py-1.5 text-sm"><span className="flex-1 truncate">{s.name} <span className="ml-1 font-mono text-[11px] font-bold text-sky-300">{schoolId(s.uid)}</span></span><span className="text-xs text-white/40">{s.paid ? "paid" : "free"}</span><button onClick={async () => { if (confirm(`Remove ${s.name}?`)) { await leaveClass(cid, s.uid).catch(() => {}); load(); } }} className="text-xs text-white/40 underline">Remove</button></div>)}</Card></>}
     </Shell>
   );
 }
