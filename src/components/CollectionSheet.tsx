@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { getPosts, postThumbnail } from "@/lib/posts";
+import { getPostsByIds, postThumbnail } from "@/lib/posts";
 import { createCollection, listCollections, listSaved, setPostCollections, unsavePostCloud, type Collection, type SavedEntry } from "@/lib/collections";
 
 /** "Add to collection" bottom sheet (like Instagram). "Saved" is always on while the sheet is open; unticking it unsaves. */
@@ -18,7 +18,8 @@ export default function CollectionSheet({ postId, onClose, onUnsaved }: { postId
     if (!user) return;
     (async () => {
       try {
-        const [c, s, posts] = await Promise.all([listCollections(user.uid), listSaved(user.uid), getPosts().catch(() => [] as any[])]);
+        const [c, s] = await Promise.all([listCollections(user.uid), listSaved(user.uid)]);
+        const posts = await getPostsByIds(s.map((x: SavedEntry) => x.postId)).catch(() => [] as any[]);
         setCols(c);
         setMine(s.find((x: SavedEntry) => x.postId === postId)?.collections || []);
         const byId = new Map((posts as any[]).map((p) => [p.id, p]));
@@ -82,7 +83,7 @@ export default function CollectionSheet({ postId, onClose, onUnsaved }: { postId
         {cols?.map((c) => (
           <button key={c.id} onClick={() => toggle(c.id)} className="w-full flex items-center gap-4 py-2 text-left">
             <span className="w-16 h-16 rounded-xl bg-muted overflow-hidden flex items-center justify-center text-2xl">
-              {thumbs[c.id] ? <img src={thumbs[c.id]} alt="" className="w-full h-full object-cover" /> : "📁"}
+              {thumbs[c.id] ? <img loading="lazy" decoding="async" src={thumbs[c.id]} alt="" className="w-full h-full object-cover" /> : "📁"}
             </span>
             <span className="flex-1 min-w-0"><span className="block font-semibold truncate">{c.name}</span><span className="block text-sm text-foreground/60">Private</span></span>
             <Tick on={mine.includes(c.id)} />

@@ -53,7 +53,7 @@ export default function StoriesBar() {
             className={`w-16 h-16 rounded-full overflow-hidden bg-muted flex items-center justify-center text-2xl ${mine ? ring(mine) : "border-2 border-dashed border-border"}`}
           >
             {mine?.profile.photoURL || user.photoURL ? (
-              <img src={mine?.profile.photoURL || user.photoURL || ""} alt="" className="w-full h-full object-cover" />
+              <img loading="lazy" decoding="async" src={mine?.profile.photoURL || user.photoURL || ""} alt="" className="w-full h-full object-cover" />
             ) : (
               "＋"
             )}
@@ -66,7 +66,7 @@ export default function StoriesBar() {
         {others.map((e) => (
           <button key={e.profile.uid} onClick={() => setOpen(e)} className="flex flex-col items-center shrink-0 w-16">
             <span className={`w-16 h-16 rounded-full overflow-hidden bg-muted flex items-center justify-center ${ring(e)}`}>
-              {e.profile.photoURL ? <img src={e.profile.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
+              {e.profile.photoURL ? <img loading="lazy" decoding="async" src={e.profile.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
             </span>
             <span className="text-xs mt-1 truncate w-full text-center">{e.profile.displayName}</span>
           </button>

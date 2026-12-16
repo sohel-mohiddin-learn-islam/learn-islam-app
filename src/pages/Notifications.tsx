@@ -114,7 +114,7 @@ export default function Notifications() {
                         }}
                         className="w-12 h-12 rounded-full bg-muted overflow-hidden flex items-center justify-center shrink-0"
                       >
-                        {p?.photoURL ? <img src={p.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
+                        {p?.photoURL ? <img loading="lazy" decoding="async" src={p.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
                       </span>
                       <span className="flex-1 min-w-0 text-sm">
                         <b>{p?.displayName || "Someone"}</b><VerifiedBadge uid={n.fromId} size={13} /> {sentence(n)} <span className="text-foreground/50">{ago(n.createdAt)}</span>
@@ -144,7 +144,7 @@ export default function Notifications() {
                         </button>
                       )}
                       {n.type !== "follow" && n.thumb && (
-                        <img src={n.thumb} alt="" className="w-11 h-14 rounded-md object-cover shrink-0" />
+                        <img loading="lazy" decoding="async" src={n.thumb} alt="" className="w-11 h-14 rounded-md object-cover shrink-0" />
                       )}
                     </div>
                   );

@@ -198,7 +198,7 @@ export default function Messages() {
           <button onClick={() => { if (notes[user.uid]) { setViewNote(user.uid); return; } setNoteText(notes[user.uid]?.text || ""); setPickedNaat(notes[user.uid]?.naat ? ({ id: "cur", title: notes[user.uid].naat!.title, artist: "", url: notes[user.uid].naat!.url, license: "" } as Naat) : null); setShowNaats(false); setEditNote(true); }} className="relative flex flex-col items-center shrink-0 w-20">
             {notes[user.uid] ? noteBubble(notes[user.uid].text, notes[user.uid].naat) : noteBubble("Your note")}
             <span className="w-16 h-16 rounded-full bg-muted overflow-hidden flex items-center justify-center">
-              {user.photoURL ? <img src={user.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
+              {user.photoURL ? <img loading="lazy" decoding="async" src={user.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
             </span>
             <span className="text-xs mt-1 text-foreground/60">Your note</span>
           </button>
@@ -206,7 +206,7 @@ export default function Messages() {
             <button key={id} onClick={() => setViewNote(id)} className="relative flex flex-col items-center shrink-0 w-20">
               {noteBubble(notes[id].text, notes[id].naat)}
               <span className="w-16 h-16 rounded-full bg-muted overflow-hidden flex items-center justify-center">
-                {profiles[id]?.photoURL ? <img src={profiles[id].photoURL!} alt="" className="w-full h-full object-cover" /> : "👤"}
+                {profiles[id]?.photoURL ? <img loading="lazy" decoding="async" src={profiles[id].photoURL!} alt="" className="w-full h-full object-cover" /> : "👤"}
               </span>
               <span className="text-xs mt-1 truncate w-full text-center">{profiles[id]?.displayName || "…"}</span>
             </button>
@@ -237,7 +237,7 @@ export default function Messages() {
             return (
               <button key={g.id} onClick={() => setLocation(`/group/${g.id}`)} className="w-full flex items-center gap-3 px-4 py-3 hover:bg-muted text-left">
                 <span className="w-14 h-14 rounded-full bg-muted overflow-hidden flex items-center justify-center shrink-0 text-2xl">
-                  {g.photo ? <img src={g.photo} alt="" className="w-full h-full object-cover" /> : "👥"}
+                  {g.photo ? <img loading="lazy" decoding="async" src={g.photo} alt="" className="w-full h-full object-cover" /> : "👥"}
                 </span>
                 <span className="flex-1 min-w-0">
                   <span className={`block truncate ${unread ? "font-bold" : "font-semibold"}`}>{g.name}</span>
@@ -255,7 +255,7 @@ export default function Messages() {
           return (
             <button key={c.id} onClick={() => setLocation(`/chat/${other}`)} className="w-full flex items-center gap-3 px-4 py-3 hover:bg-muted text-left">
               <span className="w-14 h-14 rounded-full bg-muted overflow-hidden flex items-center justify-center shrink-0">
-                {pr?.photoURL ? <img src={pr.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
+                {pr?.photoURL ? <img loading="lazy" decoding="async" src={pr.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
               </span>
               <span className="flex-1 min-w-0">
                 <span className={`block truncate ${unread ? "font-bold" : "font-semibold"}`}>{pr?.displayName || "…"}<VerifiedBadge uid={other} size={14} /></span>

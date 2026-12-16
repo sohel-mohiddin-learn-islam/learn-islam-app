@@ -215,7 +215,7 @@ function Board() {
         {rows?.map((e, i) => (
           <div key={e.uid} className={`flex items-center gap-3 px-4 py-2.5 border-b border-border last:border-0 ${e.uid === user?.uid ? "bg-primary/10" : ""}`}>
             <span className="w-7 text-center font-bold">{i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>
-            <span className="w-9 h-9 rounded-full bg-muted overflow-hidden flex items-center justify-center shrink-0">{e.photo ? <img src={e.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
+            <span className="w-9 h-9 rounded-full bg-muted overflow-hidden flex items-center justify-center shrink-0">{e.photo ? <img loading="lazy" decoding="async" src={e.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
             <span className="flex-1 truncate font-medium">{e.name}</span>
             <span className="font-bold">{val(e)}<span className="text-xs font-normal text-muted-foreground"> {game === "total" ? "pts" : GAME_UNIT[game]}</span></span>
           </div>

@@ -65,7 +65,7 @@ export default function ChatInfo() {
         <>
           <div className="flex flex-col items-center mt-2">
             <span className="w-28 h-28 rounded-full bg-muted overflow-hidden flex items-center justify-center text-4xl">
-              {profile?.photoURL ? <img src={profile.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
+              {profile?.photoURL ? <img loading="lazy" decoding="async" src={profile.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
             </span>
             <p className="text-2xl font-semibold mt-3">{name || "…"}</p>
           </div>

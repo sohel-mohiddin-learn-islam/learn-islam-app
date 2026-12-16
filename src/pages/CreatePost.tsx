@@ -259,7 +259,7 @@ export default function CreatePost() {
           ) : (
             <div className="flex items-center gap-4 mb-4">
               <div className="relative w-36 shrink-0 aspect-[9/16] rounded-3xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-emerald-900/40">
-                {thumbPreview && open !== "cover" ? <img src={thumbPreview} alt="" className="w-full h-full object-cover" /> : <video ref={videoRef} src={preview} controls={open === "cover"} playsInline muted preload="metadata" className="w-full h-full object-cover" />}
+                {thumbPreview && open !== "cover" ? <img loading="lazy" decoding="async" src={thumbPreview} alt="" className="w-full h-full object-cover" /> : <video ref={videoRef} src={preview} controls={open === "cover"} playsInline muted preload="metadata" className="w-full h-full object-cover" />}
               </div>
               <div className="flex-1 min-w-0 space-y-2">
                 <p className="text-xs text-white/50 truncate">{file?.name}</p>
@@ -296,7 +296,7 @@ export default function CreatePost() {
                   <Field value={tagQ} onChange={(e) => searchTag(e.target.value)} placeholder="Search a name…" />
                   {tagRes.map((u) => (
                     <button key={u.uid} type="button" onClick={() => { if (!tagged.some((t) => t.uid === u.uid) && tagged.length < 10) setTagged((x) => [...x, { uid: u.uid, name: u.name }]); setTagQ(""); setTagRes([]); }} className="w-full flex items-center gap-3 py-1.5 text-left">
-                      <span className="w-8 h-8 rounded-full bg-white/10 overflow-hidden flex items-center justify-center">{u.photo ? <img src={u.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>{u.name}
+                      <span className="w-8 h-8 rounded-full bg-white/10 overflow-hidden flex items-center justify-center">{u.photo ? <img loading="lazy" decoding="async" src={u.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>{u.name}
                     </button>
                   ))}
                 </div>

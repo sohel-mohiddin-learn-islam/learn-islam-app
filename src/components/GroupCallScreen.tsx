@@ -17,7 +17,7 @@ function Tile({ stream, name, photo, video, self }: { stream: MediaStream | null
       {video && <video ref={v} autoPlay playsInline muted={self} className="absolute inset-0 w-full h-full object-cover" />}
       {!video && (
         <span className="w-20 h-20 rounded-full bg-white/10 overflow-hidden flex items-center justify-center text-3xl">
-          {photo ? <img src={photo} alt="" className="w-full h-full object-cover" /> : "👤"}
+          {photo ? <img loading="lazy" decoding="async" src={photo} alt="" className="w-full h-full object-cover" /> : "👤"}
         </span>
       )}
       <span className="absolute left-2 bottom-2 text-xs bg-black/50 rounded-full px-2 py-0.5">{self ? "You" : name}</span>

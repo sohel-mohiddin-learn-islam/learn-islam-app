@@ -240,7 +240,7 @@ export default function Ads() {
         <p className="text-sm font-semibold mb-2">Live preview</p>
         <div className="mx-auto w-56 mb-6 rounded-[28px] border border-white/15 bg-black overflow-hidden shadow-2xl shadow-emerald-900/40">
           <div className="relative aspect-[9/14] bg-gradient-to-br from-emerald-900 to-slate-900 flex items-center justify-center">
-            {preview ? (isVideoFile ? <video src={preview} muted playsInline autoPlay loop className="w-full h-full object-cover" /> : <img src={preview} alt="" className="w-full h-full object-cover" />) : <span className="text-white/30 text-sm">Your creative</span>}
+            {preview ? (isVideoFile ? <video src={preview} muted playsInline autoPlay loop className="w-full h-full object-cover" /> : <img loading="lazy" decoding="async" src={preview} alt="" className="w-full h-full object-cover" />) : <span className="text-white/30 text-sm">Your creative</span>}
             <span className="absolute top-3 left-3 text-[10px] bg-black/60 rounded-full px-2 py-0.5">Sponsored</span>
             <div className="absolute inset-x-0 bottom-0 p-3 pt-10 bg-gradient-to-t from-black/90 to-transparent">
               <p className="font-bold leading-tight">{title.trim() || "Your headline"}</p>
@@ -300,7 +300,7 @@ export default function Ads() {
           return (
             <div key={a.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.06] border border-white/10 p-3 mb-2">
               <span className="w-12 h-12 rounded-xl bg-black/40 overflow-hidden flex items-center justify-center shrink-0">
-                {a.mediaType === "image" ? <img src={a.mediaUrl} alt="" className="w-full h-full object-cover" /> : <span className="text-xl">🎬</span>}
+                {a.mediaType === "image" ? <img loading="lazy" decoding="async" src={a.mediaUrl} alt="" className="w-full h-full object-cover" /> : <span className="text-xl">🎬</span>}
               </span>
               <div className="flex-1 min-w-0">
                 <p className="truncate font-semibold">{a.title}</p>

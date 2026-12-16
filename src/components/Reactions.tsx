@@ -4,7 +4,7 @@ import { REACTIONS, reactionById } from "@/lib/reactions";
 export function ReactionGlyph({ id, size = 22 }: { id: string; size?: number }) {
   const r = reactionById(id);
   if (!r) return null;
-  if (r.img) return <img src={`${import.meta.env.BASE_URL}reactions/${r.img}`} alt={r.label} style={{ width: size, height: size }} className="inline-block object-contain" draggable={false} />;
+  if (r.img) return <img loading="lazy" decoding="async" src={`${import.meta.env.BASE_URL}reactions/${r.img}`} alt={r.label} style={{ width: size, height: size }} className="inline-block object-contain" draggable={false} />;
   return <span style={{ fontSize: size * 0.9, lineHeight: 1 }}>{r.emoji}</span>;
 }
 

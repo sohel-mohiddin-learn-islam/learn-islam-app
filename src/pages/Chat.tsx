@@ -36,7 +36,7 @@ function ReelPreview({ id, by, caption, onOpen }: { id: string; by: string; capt
   }, [id]);
   return (
     <button onClick={onOpen} className="relative w-48 h-80 max-w-[70%] rounded-2xl overflow-hidden border border-border text-left bg-black">
-      {thumb ? <img src={thumb} alt="" className="absolute inset-0 w-full h-full object-cover" /> : <span className="absolute inset-0 bg-gradient-to-br from-emerald-900 to-black" />}
+      {thumb ? <img loading="lazy" decoding="async" src={thumb} alt="" className="absolute inset-0 w-full h-full object-cover" /> : <span className="absolute inset-0 bg-gradient-to-br from-emerald-900 to-black" />}
       <span className="absolute inset-x-0 top-0 p-2 bg-gradient-to-b from-black/60 to-transparent text-white text-sm font-semibold truncate">🎬 {name || "Reel"}</span>
       <span className="absolute inset-0 flex items-center justify-center">
         <span className="w-14 h-14 rounded-full bg-black/45 border border-white/70 flex items-center justify-center text-white text-2xl pl-1">▶</span>
@@ -156,7 +156,7 @@ export default function Chat() {
         <button onClick={() => window.history.back()} className="text-2xl" aria-label="Back">←</button>
         <button onClick={() => setLocation(`/user/${other}`)} className="flex items-center gap-3">
           <span className="w-9 h-9 rounded-full bg-muted overflow-hidden flex items-center justify-center">
-            {profile?.photoURL ? <img src={profile.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
+            {profile?.photoURL ? <img loading="lazy" decoding="async" src={profile.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
           </span>
           <span className="text-left"><span className="font-semibold block leading-tight">{title}<VerifiedBadge uid={other} size={14} /></span>{Date.now() - otherTyping < 6000 && otherTyping > 0 && <span className="block text-xs text-primary">typing…</span>}</span>
         </button>

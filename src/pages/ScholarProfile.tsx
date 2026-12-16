@@ -44,7 +44,7 @@ export default function ScholarProfile() {
       {s && <>
         <Hero>
           <div className="flex items-center gap-3">
-            <span className="w-16 h-16 rounded-full bg-white/10 overflow-hidden flex items-center justify-center text-2xl shrink-0">{s.photo ? <img src={s.photo} alt="" className="w-full h-full object-cover" /> : "🎓"}</span>
+            <span className="w-16 h-16 rounded-full bg-white/10 overflow-hidden flex items-center justify-center text-2xl shrink-0">{s.photo ? <img loading="lazy" decoding="async" src={s.photo} alt="" className="w-full h-full object-cover" /> : "🎓"}</span>
             <div className="min-w-0"><p className="text-xl font-bold">{s.name}</p><p className="text-emerald-300 text-xs">✔ Scholar on Learn Islam</p></div>
           </div>
           {s.bio && <p className="text-sm text-white/80 mt-3 whitespace-pre-wrap">{s.bio}</p>}

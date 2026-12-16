@@ -47,7 +47,7 @@ export default function FollowRequests() {
           <div key={p.uid} className="flex items-center gap-3 px-4 py-3">
             <button onClick={() => setLocation(`/user/${p.uid}`)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
               <span className="w-12 h-12 rounded-full bg-muted overflow-hidden flex items-center justify-center shrink-0">
-                {p.photoURL ? <img src={p.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
+                {p.photoURL ? <img loading="lazy" decoding="async" src={p.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
               </span>
               <span className="font-semibold truncate">{p.displayName}</span>
             </button>

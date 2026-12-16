@@ -102,9 +102,10 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
   useEffect(() => { if (musicRef.current) musicRef.current.muted = muted; }, [muted, musicUrl, shouldLoad]);
 
   const autoRetryCountRef = useRef(0);
+  const countsLoaded = useRef(false);
 
   useEffect(() => {
-    if (shouldLoad && isCommunity) getReelCounts(reel.id).then(setCounts);
+    if (shouldLoad && isCommunity && !countsLoaded.current) { countsLoaded.current = true; getReelCounts(reel.id).then(setCounts); }
   }, [shouldLoad]);
 
   useEffect(() => {
@@ -114,13 +115,11 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
     const loadObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setShouldLoad(true);
-            loadObserver.disconnect();
-          }
+          // reels far away from the screen are unloaded again, so a long scroll does not fill the phone's memory
+          setShouldLoad(entry.isIntersecting);
         });
       },
-      { rootMargin: "100% 0px 100% 0px" }
+      { rootMargin: "150% 0px 150% 0px" }
     );
 
     loadObserver.observe(container);
@@ -519,6 +518,9 @@ function AdItem({ ad }: { ad: Ad }) {
   );
 }
 
+// remembers which accounts are private for 5 minutes, so refreshing reels does not re-read every profile
+const privCache = new Map<string, { v: boolean; t: number }>();
+
 export default function Reels() {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
@@ -614,7 +616,11 @@ export default function Reels() {
         await Promise.all(
           owners.map(async (id) => {
             try {
-              if (((await getDoc(doc(db, "users", id))).data() as any)?.isPrivate) privs.push(id);
+              const c = privCache.get(id);
+              if (c && Date.now() - c.t < 5 * 60000) { if (c.v) privs.push(id); return; }
+              const v = !!((await getDoc(doc(db, "users", id))).data() as any)?.isPrivate;
+              privCache.set(id, { v, t: Date.now() });
+              if (v) privs.push(id);
             } catch { /* ignore */ }
           })
         );

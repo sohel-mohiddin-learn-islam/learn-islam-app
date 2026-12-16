@@ -62,7 +62,7 @@ export default function ForwardSheet({ text, onClose }: { text: string; onClose:
 function Row({ name, photo, done, busy, onSend }: { name: string; photo: string | null; done: boolean; busy: boolean; onSend: () => void }) {
   return (
     <div className="flex items-center gap-3 py-2">
-      <span className="w-10 h-10 rounded-full bg-muted overflow-hidden flex items-center justify-center">{photo ? <img src={photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
+      <span className="w-10 h-10 rounded-full bg-muted overflow-hidden flex items-center justify-center">{photo ? <img loading="lazy" decoding="async" src={photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
       <span className="flex-1 truncate">{name}</span>
       <button disabled={done || busy} onClick={onSend} className={`px-4 py-1.5 rounded-full text-sm font-semibold ${done ? "bg-muted text-foreground/60" : "bg-primary text-primary-foreground"}`}>{done ? "Sent" : busy ? "…" : "Send"}</button>
     </div>

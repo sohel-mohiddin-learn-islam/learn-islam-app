@@ -146,7 +146,7 @@ export default function Admin() {
 
   const Row = ({ u }: { u: U }) => (
     <div className="flex items-center gap-3 py-2">
-      <span className="w-10 h-10 rounded-full bg-muted overflow-hidden flex items-center justify-center shrink-0">{u.photo ? <img src={u.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
+      <span className="w-10 h-10 rounded-full bg-muted overflow-hidden flex items-center justify-center shrink-0">{u.photo ? <img loading="lazy" decoding="async" src={u.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
       <span className="flex-1 min-w-0"><span className="block truncate font-medium">{u.name}<VerifiedBadge uid={u.verified ? u.uid : undefined} size={14} /></span><span className="block text-[10px] text-foreground/40 truncate">{u.uid}</span></span>
       <button disabled={busy === u.uid} onClick={() => setTick(u, !u.verified)} className={`px-3 py-1.5 rounded-full text-sm font-semibold ${u.verified ? "bg-red-500/15 text-red-500" : "bg-primary text-primary-foreground"}`}>
         {busy === u.uid ? "…" : u.verified ? "Remove tick" : "Give tick"}
@@ -293,7 +293,7 @@ export default function Admin() {
           <p className="text-xs text-foreground/60">By {r.ownerName} · ₹{r.amount} · payment {r.paymentId} · {r.status}{r.status === "rejected" ? ` (${r.refund === "done" ? "refunded" : "refund manually"})` : ""}</p>
           <audio controls preload="none" src={r.audioUrl} className="w-full mt-2" />
           <p className="text-xs mt-2 font-semibold">Proof ({r.proofType}):</p>
-          {r.proofType === "image" ? <a href={r.proofUrl} target="_blank" rel="noopener noreferrer"><img src={r.proofUrl} alt="proof" className="mt-1 max-h-56 rounded-lg" /></a>
+          {r.proofType === "image" ? <a href={r.proofUrl} target="_blank" rel="noopener noreferrer"><img loading="lazy" decoding="async" src={r.proofUrl} alt="proof" className="mt-1 max-h-56 rounded-lg" /></a>
             : r.proofType === "audio" ? <audio controls preload="none" src={r.proofUrl} className="w-full mt-1" />
             : <video controls preload="metadata" src={r.proofUrl} className="w-full mt-1 rounded-lg max-h-64" />}
           {r.proofNote && <p className="text-sm mt-1">“{r.proofNote}”</p>}

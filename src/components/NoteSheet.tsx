@@ -84,7 +84,7 @@ export default function NoteSheet({
         <div className="w-10 h-1 rounded-full bg-foreground/30 mx-auto mb-5" />
         <div className="flex flex-col items-center text-center">
           <span className="w-24 h-24 rounded-full bg-muted overflow-hidden flex items-center justify-center text-4xl">
-            {photo ? <img src={photo} alt="" className="w-full h-full object-cover" /> : "👤"}
+            {photo ? <img loading="lazy" decoding="async" src={photo} alt="" className="w-full h-full object-cover" /> : "👤"}
           </span>
           {!isOwn && <p className="mt-2 font-semibold">{name}<VerifiedBadge uid={ownerId} size={14} /></p>}
           <div className="mt-3 max-w-full">
@@ -105,7 +105,7 @@ export default function NoteSheet({
               {likers.map((id) => (
                 <div key={id} className="flex items-center gap-3 py-2">
                   <span className="relative w-12 h-12 rounded-full bg-muted overflow-hidden flex items-center justify-center">
-                    {people[id]?.photoURL ? <img src={people[id].photoURL!} alt="" className="w-full h-full object-cover" /> : "👤"}
+                    {people[id]?.photoURL ? <img loading="lazy" decoding="async" src={people[id].photoURL!} alt="" className="w-full h-full object-cover" /> : "👤"}
                   </span>
                   <span className="flex-1 font-semibold truncate">{people[id]?.displayName || "…"} <span className="text-pink-500">❤</span></span>
                   <button onClick={() => onOpenChat(id)} aria-label="Message" className="text-xl">✉️</button>

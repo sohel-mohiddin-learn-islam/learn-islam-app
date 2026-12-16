@@ -51,7 +51,7 @@ export default function ProfilePic({
 
   const img = (px: number) =>
     src ? (
-      <img src={src} alt="" draggable={false} style={{ width: px, height: px }} className="rounded-full object-cover bg-muted" />
+      <img loading="lazy" decoding="async" src={src} alt="" draggable={false} style={{ width: px, height: px }} className="rounded-full object-cover bg-muted" />
     ) : (
       <div style={{ width: px, height: px }} className="rounded-full bg-muted flex items-center justify-center text-3xl">👤</div>
     );

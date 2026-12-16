@@ -246,7 +246,7 @@ export default function Dashboard() {
             {stats?.map((p) => (
               <div key={p.id} className="flex items-center gap-3 py-3" onClick={() => setLocation("/reels")}>
                 <div className="w-16 h-20 rounded-lg bg-muted overflow-hidden shrink-0">
-                  {p.thumb && <img src={p.thumb} alt="" className="w-full h-full object-cover" />}
+                  {p.thumb && <img loading="lazy" decoding="async" src={p.thumb} alt="" className="w-full h-full object-cover" />}
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="truncate">

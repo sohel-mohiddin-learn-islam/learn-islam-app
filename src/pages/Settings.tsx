@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { recordActivityAndDevice } from "@/lib/analytics";
-import { getPosts, postThumbnail, setArchived, deletePost } from "@/lib/posts";
+import { getPostsByIds, getUserPosts, postThumbnail, setArchived, deletePost } from "@/lib/posts";
 import { addUsage, likedReelIds, setPrefs, todayUsage, toggleSaved, usePrefs } from "@/lib/prefs";
 import { getCloseFriendIds, setCloseFriend } from "@/lib/stories";
 import { getFollowingIds } from "@/lib/social";
@@ -350,7 +350,7 @@ export default function Settings() {
       case "saved":
         return (
           <PostGrid
-            load={async () => (await getPosts()).filter((p: any) => prefs.saved.includes(p.id) && !p.archived)}
+            load={async () => (await getPostsByIds(prefs.saved)).filter((p: any) => !p.archived)}
             actions={(p, refresh) => (
               <button
                 className={chip}
@@ -368,7 +368,7 @@ export default function Settings() {
       case "archive":
         return (
           <PostGrid
-            load={async () => (await getPosts()).filter((p: any) => p.userId === user.uid && p.archived)}
+            load={async () => (await getUserPosts(user.uid)).filter((p: any) => p.archived)}
             actions={(p, refresh) => (
               <>
                 <button className={chip} onClick={async () => { await setArchived(p.id, false); refresh(); }}>

@@ -63,7 +63,7 @@ export default function NewGroup() {
           const on = picked.includes(p.uid);
           return (
             <button key={p.uid} onClick={() => setPicked((a) => (on ? a.filter((x) => x !== p.uid) : a.length < MAX_GROUP - 1 ? [...a, p.uid] : a))} className="w-full flex items-center gap-3 px-4 py-3 hover:bg-muted text-left">
-              <span className="w-11 h-11 rounded-full bg-muted overflow-hidden flex items-center justify-center">{p.photo ? <img src={p.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
+              <span className="w-11 h-11 rounded-full bg-muted overflow-hidden flex items-center justify-center">{p.photo ? <img loading="lazy" decoding="async" src={p.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
               <span className="flex-1 font-semibold truncate">{p.name}</span>
               <span className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${on ? "bg-primary border-primary text-primary-foreground" : "border-border"}`}>{on && <Check className="w-4 h-4" />}</span>
             </button>

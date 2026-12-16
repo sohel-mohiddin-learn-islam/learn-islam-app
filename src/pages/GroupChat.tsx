@@ -72,7 +72,7 @@ export default function GroupChat() {
         <button onClick={() => window.history.back()} className="text-2xl" aria-label="Back">←</button>
         <button onClick={() => setLocation(`/group/${gid}/info`)} className="flex items-center gap-3 min-w-0">
           <span className="w-9 h-9 rounded-full bg-muted overflow-hidden flex items-center justify-center shrink-0">
-            {g.photo ? <img src={g.photo} alt="" className="w-full h-full object-cover" /> : "👥"}
+            {g.photo ? <img loading="lazy" decoding="async" src={g.photo} alt="" className="w-full h-full object-cover" /> : "👥"}
           </span>
           <span className="text-left min-w-0"><span className="block font-semibold truncate">{g.name}</span><span className="block text-xs text-foreground/60">{g.members.length} members</span></span>
         </button>

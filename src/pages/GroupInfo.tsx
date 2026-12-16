@@ -65,7 +65,7 @@ export default function GroupInfo() {
         <>
           <div className="flex flex-col items-center">
             <label className={`w-28 h-28 rounded-full bg-muted overflow-hidden flex items-center justify-center text-4xl ${isAdmin ? "cursor-pointer" : ""}`}>
-              {g.photo ? <img src={g.photo} alt="" className="w-full h-full object-cover" /> : "👥"}
+              {g.photo ? <img loading="lazy" decoding="async" src={g.photo} alt="" className="w-full h-full object-cover" /> : "👥"}
               {isAdmin && <input type="file" accept="image/*" className="hidden" onChange={(e) => setPhoto(e.target.files?.[0])} />}
             </label>
             {isAdmin && <p className="text-xs text-foreground/50 mt-1">Tap the picture to change it</p>}
@@ -93,7 +93,7 @@ export default function GroupInfo() {
           {g.members.map((m) => (
             <div key={m} className="flex items-center gap-3 px-5 py-2">
               <button onClick={() => setLocation(`/user/${m}`)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
-                <span className="w-10 h-10 rounded-full bg-muted overflow-hidden flex items-center justify-center shrink-0">{profiles[m]?.photoURL ? <img src={profiles[m].photoURL!} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
+                <span className="w-10 h-10 rounded-full bg-muted overflow-hidden flex items-center justify-center shrink-0">{profiles[m]?.photoURL ? <img loading="lazy" decoding="async" src={profiles[m].photoURL!} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
                 <span className="truncate">{m === me ? "You" : dispName(m)}{g.admins.includes(m) && <span className="ml-2 text-xs text-primary">Admin</span>}</span>
               </button>
               {isAdmin && m !== me && (
@@ -142,7 +142,7 @@ export default function GroupInfo() {
             const on = picked.includes(p.uid);
             return (
               <button key={p.uid} onClick={() => setPicked((a) => (on ? a.filter((x) => x !== p.uid) : [...a, p.uid]))} className="w-full flex items-center gap-3 px-5 py-2.5 text-left hover:bg-muted">
-                <span className="w-10 h-10 rounded-full bg-muted overflow-hidden flex items-center justify-center">{p.photo ? <img src={p.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
+                <span className="w-10 h-10 rounded-full bg-muted overflow-hidden flex items-center justify-center">{p.photo ? <img loading="lazy" decoding="async" src={p.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
                 <span className="flex-1">{p.name}</span><span>{on ? "✓" : ""}</span>
               </button>
             );

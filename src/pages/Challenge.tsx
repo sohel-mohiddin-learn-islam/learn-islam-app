@@ -98,7 +98,7 @@ export default function ChallengePage() {
               {entries.slice(0, 20).map((e, k) => (
                 <div key={e.uid} className={`flex items-center gap-3 px-4 py-2.5 ${user?.uid === e.uid ? "bg-emerald-400/10" : ""}`}>
                   <span className="w-7 text-center">{MEDAL[k] || k + 1}</span>
-                  <span className="w-8 h-8 rounded-full bg-white/10 overflow-hidden flex items-center justify-center">{e.photo ? <img src={e.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
+                  <span className="w-8 h-8 rounded-full bg-white/10 overflow-hidden flex items-center justify-center">{e.photo ? <img loading="lazy" decoding="async" src={e.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
                   <span className="flex-1 truncate">{e.name}</span><span className="font-bold text-emerald-300">{e.points}</span>
                 </div>
               ))}

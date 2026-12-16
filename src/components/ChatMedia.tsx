@@ -66,7 +66,7 @@ export function Viewer({ media, once, onClose }: { media: ChatMedia; once?: bool
   if (!ready) return <div className="fixed inset-0 z-[10000] bg-black" />;
   return (
     <div className="fixed inset-0 z-[10000] bg-black flex items-center justify-center" onClick={media.kind === "image" ? onClose : undefined}>
-      {media.kind === "image" ? <img src={media.url} alt="" className="max-w-full max-h-full object-contain select-none" onContextMenu={(e) => e.preventDefault()} />
+      {media.kind === "image" ? <img loading="lazy" decoding="async" src={media.url} alt="" className="max-w-full max-h-full object-contain select-none" onContextMenu={(e) => e.preventDefault()} />
         : <video src={media.url} autoPlay playsInline controls={!once} controlsList="nodownload noplaybackrate" onEnded={once ? onClose : undefined} className="max-w-full max-h-full" onContextMenu={(e) => e.preventDefault()} />}
       <button onClick={onClose} className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/20 text-white text-xl" aria-label="Close">✕</button>
       {once && <span className="absolute top-5 left-4 text-white/90 text-sm bg-white/15 rounded-full px-3 py-1">🔒 View once · screenshots blocked</span>}
@@ -85,7 +85,7 @@ export function MediaBubble({ m, mine, onOpenOnce }: { m: Message; mine: boolean
     return <button onClick={() => onOpenOnce(m)} className="inline-flex items-center gap-2 font-semibold">🔒 Tap to view {what.toLowerCase()} <span className="text-xs font-normal opacity-70">(once)</span></button>;
   }
   const url = safeUrl(md.url) || "";
-  if (md.kind === "image") return (<><img src={url} alt="" onClick={() => setBig(true)} className="max-h-64 max-w-[70vw] rounded-xl object-cover cursor-pointer" />{big && <Viewer media={md} onClose={() => setBig(false)} />}</>);
+  if (md.kind === "image") return (<><img loading="lazy" decoding="async" src={url} alt="" onClick={() => setBig(true)} className="max-h-64 max-w-[70vw] rounded-xl object-cover cursor-pointer" />{big && <Viewer media={md} onClose={() => setBig(false)} />}</>);
   if (md.kind === "video") return <video src={url} controls playsInline preload="metadata" className="max-h-72 max-w-[70vw] rounded-xl" />;
   if (md.kind === "audio") return (<div className="min-w-[200px]"><p className="text-xs opacity-80 mb-1 truncate max-w-[60vw]">🎵 {md.name}</p><audio src={url} controls preload="none" className="w-full max-w-[65vw]" /></div>);
   return (

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
-import { getPosts, postThumbnail } from "@/lib/posts";
+import { getPostsByIds, postThumbnail } from "@/lib/posts";
 import { createCollection, deleteCollection, listCollections, listSaved, unsavePostCloud, type Collection, type SavedEntry } from "@/lib/collections";
 import { setSaveMarker } from "@/lib/analytics";
 import CollectionSheet from "@/components/CollectionSheet";
@@ -21,7 +21,8 @@ export default function Saved() {
   const load = async () => {
     if (!user) return;
     try {
-      const [c, s, p] = await Promise.all([listCollections(user.uid), listSaved(user.uid), getPosts()]);
+      const [c, s] = await Promise.all([listCollections(user.uid), listSaved(user.uid)]);
+      const p = await getPostsByIds(s.map((x) => x.postId));
       setCols(c); setSaved(s); setPosts(new Map((p as any[]).filter((x) => !x.archived).map((x) => [x.id, x])));
     } catch { /* show empty */ }
     setLoading(false);
@@ -38,7 +39,7 @@ export default function Saved() {
   const Tile = ({ label, sub, img, onClick }: { label: string; sub?: string; img?: string; onClick: () => void }) => (
     <button onClick={onClick} className="text-left">
       <span className="block aspect-square rounded-2xl bg-muted overflow-hidden flex items-center justify-center text-3xl">
-        {img ? <img src={img} alt="" className="w-full h-full object-cover" /> : "🔖"}
+        {img ? <img loading="lazy" decoding="async" src={img} alt="" className="w-full h-full object-cover" /> : "🔖"}
       </span>
       <span className="block font-semibold mt-1 truncate">{label}</span>
       {sub && <span className="block text-xs text-foreground/60">{sub}</span>}

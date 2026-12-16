@@ -5,9 +5,11 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   orderBy,
   query,
   serverTimestamp,
+  where,
 } from "firebase/firestore";
 
 import { Capacitor, CapacitorHttp } from "@capacitor/core";
@@ -288,10 +290,12 @@ export async function createPost(params: {
   return docRef.id;
 }
 
-export async function getPosts() {
+/** The newest posts. Limited so the app never downloads every post ever made (this keeps it fast and saves database reads). */
+export async function getPosts(max = 150) {
   const postsQuery = query(
     collection(db, "posts"),
-    orderBy("createdAt", "desc")
+    orderBy("createdAt", "desc"),
+    limit(max)
   );
 
   const snapshot = await getDocs(postsQuery);
@@ -302,9 +306,19 @@ export async function getPosts() {
   }));
 }
 
+/** One person's posts, asked from the database directly (not by filtering everything). */
 export async function getUserPosts(userId: string) {
-  const all = await getPosts();
-  return all.filter((p: any) => p.userId === userId);
+  const snapshot = await getDocs(query(collection(db, "posts"), where("userId", "==", userId), limit(300)));
+  return snapshot.docs
+    .map((item) => ({ id: item.id, ...item.data() }))
+    .sort((a: any, b: any) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+/** Specific posts by id (saved posts, collections). Missing or deleted posts are skipped. */
+export async function getPostsByIds(ids: string[]) {
+  const list = Array.from(new Set(ids)).slice(0, 120);
+  const docs = await Promise.all(list.map((id) => getDoc(doc(db, "posts", id)).catch(() => null)));
+  return docs.filter((d) => d && d.exists()).map((d: any) => ({ id: d.id, ...d.data() }));
 }
 
 export async function deletePost(

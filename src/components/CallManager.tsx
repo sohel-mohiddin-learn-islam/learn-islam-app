@@ -116,7 +116,7 @@ function CallScreen({ active, me, onDone }: { active: Active; me: string; onDone
       <div className="relative z-10 flex-1 flex flex-col items-center pt-24 text-center drop-shadow">
         {(!video || status !== "active") && (
           <span className="w-28 h-28 rounded-full bg-white/10 overflow-hidden flex items-center justify-center text-5xl mb-4">
-            {other?.photoURL ? <img src={other.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
+            {other?.photoURL ? <img loading="lazy" decoding="async" src={other.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
           </span>
         )}
         <p className="text-2xl font-semibold">{other?.displayName || "…"}</p>
@@ -232,7 +232,7 @@ export default function CallManager() {
   return (
     <div className="fixed inset-0 z-[100] bg-black/90 text-white flex flex-col items-center pt-28">
       <span className="w-28 h-28 rounded-full bg-white/10 overflow-hidden flex items-center justify-center text-5xl mb-4">
-        {caller?.photoURL ? <img src={caller.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
+        {caller?.photoURL ? <img loading="lazy" decoding="async" src={caller.photoURL} alt="" className="w-full h-full object-cover" /> : "👤"}
       </span>
       <p className="text-2xl font-semibold">{caller?.displayName || "Someone"}</p>
       <p className="opacity-80 mt-1">Incoming {incoming.type === "video" ? "video" : "voice"} call…</p>

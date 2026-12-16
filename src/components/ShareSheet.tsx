@@ -152,7 +152,7 @@ export default function ShareSheet({ reel, onClose, onShared }: { reel: Target; 
             return (
               <button key={id} onClick={() => toggle(id)} className="flex flex-col items-center gap-1.5">
                 <div className="relative w-20 h-20 rounded-full overflow-hidden bg-white/10">
-                  {g.photo ? <img src={g.photo} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-3xl">👥</div>}
+                  {g.photo ? <img loading="lazy" decoding="async" src={g.photo} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-3xl">👥</div>}
                   {picked.includes(id) && <div className="absolute inset-0 bg-green-600/70 flex items-center justify-center text-2xl">✓</div>}
                 </div>
                 <span className="text-sm truncate w-24 text-center">{g.name}</span>
@@ -162,7 +162,7 @@ export default function ShareSheet({ reel, onClose, onShared }: { reel: Target; 
           {shown.map((p) => (
             <button key={p.uid} onClick={() => toggle(p.uid)} className="flex flex-col items-center gap-1.5">
               <div className="relative w-20 h-20 rounded-full overflow-hidden bg-white/10">
-                {p.photo ? <img src={p.photo} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-3xl">👤</div>}
+                {p.photo ? <img loading="lazy" decoding="async" src={p.photo} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-3xl">👤</div>}
                 {picked.includes(p.uid) && <div className="absolute inset-0 bg-green-600/70 flex items-center justify-center text-2xl">✓</div>}
                 {!picked.includes(p.uid) && sent.includes(p.uid) && <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-2xl">✓</div>}
               </div>

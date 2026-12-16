@@ -31,7 +31,7 @@ export default function RichText({ text }: { text: string }) {
           <img src={first} alt="" loading="lazy" onClick={() => setFull(true)} className="mt-1 rounded-xl max-h-64 max-w-full object-cover" />
           {full && (
             <div className="fixed inset-0 z-[95] bg-black/90 flex items-center justify-center" onClick={() => setFull(false)}>
-              <img src={first} alt="" className="max-w-full max-h-full object-contain" />
+              <img loading="lazy" decoding="async" src={first} alt="" className="max-w-full max-h-full object-contain" />
             </div>
           )}
         </>
@@ -42,7 +42,7 @@ export default function RichText({ text }: { text: string }) {
         </button>
       ) : (
         <button onClick={() => open(first)} className="mt-1 flex items-center gap-2 rounded-xl bg-black/15 px-2.5 py-2 text-left max-w-full">
-          <img src={`https://www.google.com/s2/favicons?domain=${host(first)}&sz=64`} alt="" className="w-6 h-6 rounded" />
+          <img loading="lazy" decoding="async" src={`https://www.google.com/s2/favicons?domain=${host(first)}&sz=64`} alt="" className="w-6 h-6 rounded" />
           <span className="min-w-0"><span className="block text-xs font-semibold truncate">{host(first)}</span><span className="block text-[11px] opacity-70 truncate">{first.replace(/^https?:\/\/(www\.)?/, "")}</span></span>
         </button>
       )}

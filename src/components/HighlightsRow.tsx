@@ -43,7 +43,7 @@ function Picker({ owner, onClose, onCreated }: { owner: string; onClose: () => v
             {stories?.map((s) => (
               <button key={s.id} onClick={() => setSel((x) => (x.includes(s.id) ? x.filter((i) => i !== s.id) : [...x, s.id]))} className="relative aspect-[9/16] bg-muted overflow-hidden">
                 {s.type === "image" ? (
-                  <img src={s.mediaUrl} alt="" className="w-full h-full object-cover" />
+                  <img loading="lazy" decoding="async" src={s.mediaUrl} alt="" className="w-full h-full object-cover" />
                 ) : (
                   <video src={`${s.mediaUrl}#t=0.5`} preload="metadata" muted playsInline className="w-full h-full object-cover" />
                 )}
@@ -60,7 +60,7 @@ function Picker({ owner, onClose, onCreated }: { owner: string; onClose: () => v
       {step === 2 && (
         <div className="p-6 flex flex-col items-center gap-6">
           <div className="w-28 h-28 rounded-full bg-muted overflow-hidden flex items-center justify-center">
-            {chosen[0]?.type === "image" ? <img src={chosen[0].mediaUrl} alt="" className="w-full h-full object-cover" /> : <span className="text-4xl">🎬</span>}
+            {chosen[0]?.type === "image" ? <img loading="lazy" decoding="async" src={chosen[0].mediaUrl} alt="" className="w-full h-full object-cover" /> : <span className="text-4xl">🎬</span>}
           </div>
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={20} placeholder="Highlights" className="w-full text-center rounded-lg bg-muted px-3 py-3" />
           <button disabled={busy} onClick={save} className="w-full rounded-lg bg-primary text-primary-foreground py-3 font-semibold disabled:opacity-60">
@@ -98,7 +98,7 @@ export default function HighlightsRow({ owner, isOwn, ownerName, locked }: { own
         {list.map((h) => (
           <button key={h.id} onClick={() => setOpen(h)} className="flex flex-col items-center gap-1 shrink-0 w-[72px]">
             <span className="w-16 h-16 rounded-full border border-border overflow-hidden bg-muted flex items-center justify-center">
-              {h.cover ? <img src={h.cover} alt="" className="w-full h-full object-cover" /> : <span className="text-2xl">🎬</span>}
+              {h.cover ? <img loading="lazy" decoding="async" src={h.cover} alt="" className="w-full h-full object-cover" /> : <span className="text-2xl">🎬</span>}
             </span>
             <span className="text-xs truncate w-full text-center">{h.title}</span>
           </button>
