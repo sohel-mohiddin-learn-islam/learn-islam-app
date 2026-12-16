@@ -13,6 +13,7 @@ import { answerQuestion, openQuestions, type Question } from "@/lib/scholar";
 import { closeCampaign, createCampaign, donationsFor, getCampaigns, recalcRaised, type Campaign, type Donation } from "@/lib/community";
 import { clearErrors, getErrors, type AppError } from "@/lib/errors";
 import { addScholar, approveEvent, deleteEvent, getScholars, pendingEvents, removeScholar, type EventItem, type Scholar } from "@/lib/events";
+import AdminEdu from "./AdminEdu";
 import VerifiedBadge, { markVerified } from "@/components/VerifiedBadge";
 
 type U = { uid: string; name: string; photo: string | null; verified: boolean };
@@ -66,6 +67,7 @@ export default function Admin() {
   const loadCamps = () => getCampaigns().then(setCamps).catch(() => {});
   useEffect(() => { if (isAdmin) loadCamps(); }, [isAdmin]);
   const addCamp = async () => { const g = parseInt(cf2.goal); if (!cf2.title.trim() || !cf2.orgName.trim() || !g) return setMsg("Add title, organisation and goal."); try { await createCampaign({ title: cf2.title.trim(), story: cf2.story.trim(), orgName: cf2.orgName.trim(), goal: g }); setCf2({ title: "", story: "", orgName: "", goal: "" }); loadCamps(); } catch (e: any) { setMsg("Could not create: " + (e?.code || "")); } };
+  const [tab, setTab] = useState<"over" | "people" | "mod" | "edu" | "money" | "content">("over");
   const [stats, setStats] = useState<Record<string, string> | null>(null);
   const loadStats = async () => {
     const cnt = async (c: string, ...w: any[]) => { try { return (await getCountFromServer(w.length ? query(collection(db, c), ...w) : collection(db, c))).data().count; } catch { return -1; } };
@@ -161,10 +163,23 @@ export default function Admin() {
         <button onClick={() => window.history.back()} className="text-2xl" aria-label="Back">←</button>
         <h1 className="text-xl font-bold">Admin</h1>
       </div>
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a name, or paste a user ID / profile link" className="w-full bg-muted rounded-full px-4 py-2.5 outline-none mb-2" />
       {msg && <p className="text-sm mb-2 text-primary">{msg}</p>}
+      <div className="sticky top-0 z-20 -mx-4 px-4 py-2 bg-background/95 backdrop-blur flex gap-1.5 overflow-x-auto">
+        {([["over", "📊 Overview", 0], ["mod", "🛡️ Moderation", appeals.length + rpts.length + reports.length + evs.length + qs.length], ["people", "👥 People", 0], ["edu", "🎓 Education", 0], ["money", "💰 Money", pays.filter((x) => x.status === "pending").length], ["content", "🎬 Content", reqs.filter((r) => r.status === "pending").length]] as const).map(([k, l, n]) => (
+          <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm ${tab === k ? "bg-primary text-primary-foreground font-semibold" : "bg-muted"}`}>{l}{n > 0 && <span className="ml-1.5 rounded-full bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5">{n}</span>}</button>
+        ))}
+      </div>
+      {tab === "people" && (<>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a name, or paste a user ID / profile link" className="w-full bg-muted rounded-full px-4 py-2.5 outline-none mb-2" />
       <div className="divide-y divide-border">{results.map((u) => <Row key={u.uid} u={u} />)}</div>
       {q.trim() && !results.length && <p className="text-sm text-foreground/50 py-3">No accounts found. Names match from the first letters.</p>}
+      </>)}
+      {tab === "over" && (<>
+      <div className="grid grid-cols-2 gap-2 mt-3">{([["🛡️ To review", appeals.length + rpts.length + reports.length + evs.length, "mod"], ["❓ Open questions", qs.length, "mod"], ["💰 Payouts waiting", pays.filter((x) => x.status === "pending").length, "money"], ["🎬 Naat requests", reqs.filter((r) => r.status === "pending").length, "content"]] as const).map(([l, n, t]) => <button key={l} onClick={() => setTab(t)} className={`rounded-2xl p-3 text-left ${n > 0 ? "bg-red-500/10 border border-red-500/30" : "bg-muted"}`}><p className="text-2xl font-extrabold">{n}</p><p className="text-xs text-foreground/60">{l}</p></button>)}</div>
+      </>)}
+      {tab === "edu" && <AdminEdu mode="edu" />}
+      {tab === "money" && <AdminEdu mode="money" />}
+      {tab === "mod" && (<>
       <h2 className="font-bold mt-8 mb-2">Appeals ({appeals.length})</h2>
       {appeals.map((p) => (
         <div key={p.id} className="rounded-2xl border border-border p-3 mb-2 text-sm">
@@ -172,6 +187,8 @@ export default function Admin() {
           <button onClick={async () => { const reply = prompt("Reply to the user (optional)") || ""; await updateDoc(doc(db, "appeals", p.id), { status: "closed", reply, closedAt: Date.now() }).catch(() => {}); loadAp(); }} className="mt-2 rounded-full bg-primary text-primary-foreground px-4 py-1.5 font-semibold">Mark reviewed</button>
         </div>
       ))}
+      </>)}
+      {tab === "mod" && (<>
       <h2 className="font-bold mt-8 mb-2">Events waiting ({evs.length})</h2>
       {evs.map((e) => (
         <div key={e.id} className="rounded-2xl border border-border p-3 mb-2 text-sm">
@@ -181,18 +198,26 @@ export default function Admin() {
         </div>
       ))}
       <button onClick={() => setLocation("/admin-scholars")} className="w-full rounded-2xl bg-primary text-primary-foreground py-3 font-bold mt-8">🎓 Invite scholars</button>
+      </>)}
+      {tab === "people" && (<>
       <h2 className="font-bold mt-4 mb-2">Scholars ({scholars.length})</h2>
       <p className="text-xs text-muted-foreground mb-1">To add one, search the person's name at the top and tap “🎓 Scholar”.</p>
       {scholars.map((s) => <div key={s.uid} className="flex items-center gap-2 py-1.5 border-b border-border text-sm"><span className="flex-1 truncate">{s.name} · {s.bio}</span><button onClick={async () => { await removeScholar(s.uid).catch(() => {}); loadSch(); }} className="text-xs underline">remove</button></div>)}
 
+      </>)}
+      {tab === "over" && (<>
       <h2 className="font-bold mt-8 mb-2">App errors ({errs.length}) <button onClick={async () => { await clearErrors().catch(() => {}); loadErrs(); }} className="text-xs underline ml-2 font-normal">clear all</button></h2>
       {errs.length === 0 && <p className="text-sm text-muted-foreground">No errors reported. 🎉</p>}
       {errs.map((e) => <div key={e.id} className="border-b border-border py-2 text-xs"><p className="font-semibold break-all">{e.message}</p><p className="text-muted-foreground break-all">{e.route} · {e.where} · {new Date(e.at).toLocaleString()}</p><p className="text-muted-foreground break-all">{e.ua}</p></div>)}
 
+      </>)}
+      {tab === "over" && (<>
       <h2 className="font-bold mt-8 mb-2">App numbers <button onClick={loadStats} className="text-xs underline ml-2 font-normal">refresh</button></h2>
       <div className="grid grid-cols-2 gap-2 mb-2">{stats ? Object.entries(stats).map(([k, v]) => <div key={k} className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">{k}</p><p className="text-lg font-bold">{v}</p></div>) : <p className="text-sm text-muted-foreground">Loading…</p>}</div>
       <p className="text-xs text-muted-foreground">A "?" means that number could not be read. "Active" counts people who opened the app while signed in (once a day each).</p>
 
+      </>)}
+      {tab === "money" && (<>
       <h2 className="font-bold mt-8 mb-2">Charity campaigns</h2>
       <p className="text-xs text-muted-foreground mb-2">Only list organisations you have verified. Check each donation's payment id in Razorpay, then tap Recalculate to update the public total.</p>
       <div className="rounded-2xl border border-border p-3 mb-3 space-y-2">
@@ -214,6 +239,8 @@ export default function Admin() {
       ))}
       {don && <div className="rounded-2xl border border-border p-3 my-2 text-xs"><p className="font-semibold mb-1">{don.title} · {don.list.length} donations <button onClick={() => setDon(null)} className="underline ml-2">hide</button></p>{don.list.map((d) => <p key={d.id}>₹{d.amount} · {d.donorName} · {d.paymentId}</p>)}</div>}
 
+      </>)}
+      {tab === "mod" && (<>
       <h2 className="font-bold mt-8 mb-2">Scholar questions ({qs.length} open)</h2>
       {qs.map((q) => (
         <div key={q.id} className="rounded-2xl border border-border p-3 mb-2 text-sm">
@@ -223,6 +250,8 @@ export default function Admin() {
         </div>
       ))}
 
+      </>)}
+      {tab === "money" && (<>
       <h2 className="font-bold mt-8 mb-2">Creator payouts ({pays.filter((p) => p.status === "pending").length} pending)</h2>
       <p className="text-xs text-muted-foreground mb-2">Send the amount to the UPI id yourself, then tap Mark paid. Check the creator's tips in the Razorpay dashboard if in doubt.</p>
       {pays.map((p) => (
@@ -232,6 +261,8 @@ export default function Admin() {
         </div>
       ))}
 
+      </>)}
+      {tab === "content" && (<>
       <h2 className="font-bold mt-8 mb-2">Weekly challenge ({weekIdOf()})</h2>
       <div className="rounded-2xl border border-border p-3 mb-3 space-y-2">
         <div className="flex gap-2">{(["quiz", "goal"] as const).map((k) => <button key={k} onClick={() => setCf({ ...cf, kind: k })} className={`flex-1 rounded-full py-2 font-semibold ${cf.kind === k ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{k === "quiz" ? "Question" : "Goal"}</button>)}</div>
@@ -253,6 +284,8 @@ export default function Admin() {
         </div>
       ))}
 
+      </>)}
+      {tab === "mod" && (<>
       <h2 className="font-bold mt-8 mb-2">Content reports ({rpts.length})</h2>
       {rpts.length === 0 && <p className="text-sm text-foreground/50">No reports.</p>}
       {rpts.map((r) => (
@@ -270,6 +303,8 @@ export default function Admin() {
         </div>
       ))}
 
+      </>)}
+      {tab === "mod" && (<>
       <h2 className="font-bold mt-8 mb-2">Reported naats ({reports.length})</h2>
       {reports.length === 0 && <p className="text-sm text-foreground/50">No reports.</p>}
       {reports.map((r) => (
@@ -284,6 +319,8 @@ export default function Admin() {
         </div>
       ))}
 
+      </>)}
+      {tab === "content" && (<>
       <h2 className="font-bold mt-8 mb-2">Naat requests ({reqs.filter((r) => r.status === "pending").length} waiting)</h2>
       {reqs.length === 0 && <p className="text-sm text-foreground/50">No requests yet.</p>}
       {reqs.map((r) => (
@@ -306,8 +343,11 @@ export default function Admin() {
         </div>
       ))}
 
+      </>)}
+      {tab === "people" && (<>
       <h2 className="font-bold mt-6 mb-1">Accounts with a green tick ({ticked.length})</h2>
       <div className="divide-y divide-border">{ticked.map((u) => <Row key={u.uid} u={{ ...u, verified: true }} />)}</div>
+      </>)}
     </div>
   );
 }
