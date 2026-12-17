@@ -18,7 +18,7 @@ export default function PaySheet({ target, onClose, onStarted }: { target: PayTa
   };
   const Opt = ({ cur, main }: { cur: "INR" | "USD"; main: boolean }) => (
     <button disabled={busy || !q} onClick={() => pay(cur)} className={`w-full rounded-2xl px-4 py-3.5 text-left border ${main ? "border-emerald-400 bg-emerald-400/15" : "border-white/15 bg-white/5"} disabled:opacity-50`}>
-      <p className="font-bold">{cur === "INR" ? `🇮🇳 Pay ₹${q?.inr ?? "…"}` : `🌍 Pay $${q ? q.usd.toFixed(2) : "…"}`}{main && <span className="ml-2 text-[10px] rounded-full bg-emerald-400 text-black px-2 py-0.5">suggested</span>}</p>
+      <p className="font-bold">{cur === "INR" ? `🇮🇳 Pay ₹${q?.inr ?? "…"}` : `🌍 Pay $${q && typeof q.usd === "number" ? q.usd.toFixed(2) : "…"}`}{main && <span className="ml-2 text-[10px] rounded-full bg-emerald-400 text-black px-2 py-0.5">suggested</span>}</p>
       <p className="text-xs text-white/60 mt-0.5">{cur === "INR" ? "UPI, cards, netbanking (India)" : "International Visa / Mastercard, from any country"}</p>
     </button>
   );

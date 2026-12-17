@@ -14,7 +14,11 @@ export const setPendingTicket = (p: PendingTicket | null) => { try { p ? localSt
 
 export type Quote = { inr: number; usd: number; rate: number };
 /** Price in rupees and in dollars (the server reads the price from the database). */
-export const quoteTicket = (kind: "event" | "class" | "book", targetId: string): Promise<Quote> => authedPost("/pay/ticket/create", { kind, targetId, quote: true });
+export async function quoteTicket(kind: "event" | "class" | "book", targetId: string): Promise<Quote> {
+  const r = await authedPost("/pay/ticket/create", { kind, targetId, quote: true });
+  if (!r || typeof r.usd !== "number" || typeof r.inr !== "number") throw new Error("The payment server is not updated yet. In the Cloudflare Worker, add the route line for /pay/ticket/create, then deploy.");
+  return r as Quote;
+}
 /** True when the phone looks like it is in India (so rupees are the default). */
 export const looksIndian = () => { try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; return z === "Asia/Calcutta" || z === "Asia/Kolkata"; } catch { return true; } };
 
