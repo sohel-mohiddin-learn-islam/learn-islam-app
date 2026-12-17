@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { collection, deleteDoc, doc, getDocs, limit, query, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { Ticket } from "@/lib/tickets";
+import { approvePk, getPkConfig, listPk, pkrFor, rejectPk, savePkConfig, type PkConfig, type PkPayment } from "@/lib/pkpay";
 import { dismissBookReports, listBookReports, removeReportedBook, type BookReport } from "@/lib/books";
 import { SCHOLAR_SHARE } from "@/lib/tickets";
 
@@ -88,6 +89,49 @@ export function BookReports() {
           <div className="flex gap-3 text-xs mt-2"><button onClick={() => setOpen(open === id ? "" : id)} className="underline">{open === id ? "Hide details" : "Details"}</button><button onClick={() => go("/books")} className="underline">Open books</button><button onClick={async () => { await dismissBookReports(id).catch(() => {}); load(); }} className="underline">Dismiss</button><button onClick={async () => { if (confirm("Remove this book for everyone?")) { await removeReportedBook(id).catch(() => {}); load(); } }} className="underline text-red-500">Remove book</button></div>
         </div>
       ))}
+    </>
+  );
+}
+
+/** Admin: Pakistan payments (Easypaisa / JazzCash / bank). Settings, and the requests waiting to be checked. */
+export function PkPayments() {
+  const [cfg, setCfg] = useState<PkConfig | null>(null), [text, setText] = useState(""), [list, setList] = useState<PkPayment[] | null>(null), [msg, setMsg] = useState(""), [busy, setBusy] = useState("");
+  const load = () => { getPkConfig().then((c) => { setCfg(c); setText(c.methods.map((m) => `${m.name} | ${m.title} | ${m.number}`).join("\n")); }); listPk("pending").then(setList).catch(() => setList(null)); };
+  useEffect(() => { load(); }, []);
+  const save = async () => {
+    if (!cfg) return;
+    const methods = text.split("\n").map((l) => l.split("|").map((x) => x.trim())).filter((a) => a.length >= 3 && a[0] && a[2]).map((a) => ({ name: a[0].slice(0, 30), title: a[1].slice(0, 60), number: a[2].slice(0, 40) }));
+    try { await savePkConfig({ ...cfg, methods, pkrPerInr: Number(cfg.pkrPerInr) > 0 ? Number(cfg.pkrPerInr) : 3.3 }); setMsg("Saved."); load(); } catch { setMsg("Could not save. Publish the latest Firestore rules."); }
+  };
+  const decide = async (p: PkPayment, ok: boolean) => {
+    let reason = ""; if (!ok) { const r = prompt("Why not approved? (the student will see this)", "We could not find this payment. Check the transaction ID."); if (r === null) return; reason = r; }
+    setBusy(p.id); try { ok ? await approvePk(p) : await rejectPk(p, reason); setMsg(ok ? "Approved and unlocked." : "Rejected."); load(); } catch { setMsg("Could not do that. Check the Firestore rules are published."); } setBusy("");
+  };
+  return (
+    <>
+      <h2 className="font-bold mt-8 mb-2">🇵🇰 Pakistan payments ({list?.length ?? 0} waiting)</h2>
+      {msg && <p className="text-sm text-primary mb-2">{msg}</p>}
+      {list === null && <p className="text-sm text-foreground/50">Could not load. Publish the latest Firestore rules.</p>}
+      {list && list.length === 0 && <p className="text-sm text-foreground/50 mb-2">No requests waiting.</p>}
+      {list?.map((p) => (
+        <div key={p.id} className="rounded-2xl bg-muted p-3 mb-2 text-sm">
+          <p className="font-semibold">{p.name} · Rs {p.amountPkr} <span className="text-xs font-normal text-foreground/55">(₹{p.priceInr})</span></p>
+          <p className="text-xs text-foreground/60">{p.kind}: {p.title}</p>
+          <p className="text-xs mt-1">{p.method} · TID <b className="font-mono">{p.trxId}</b> · {new Date(p.createdAt).toLocaleString()}</p>
+          {p.note && <p className="text-xs text-foreground/60">Note: {p.note}</p>}
+          {p.proofUrl && <a href={p.proofUrl} target="_blank" rel="noreferrer" className="text-xs underline">View screenshot</a>}
+          <div className="flex gap-2 mt-2"><button disabled={busy === p.id} onClick={() => decide(p, true)} className="rounded-full bg-emerald-500 text-white px-4 py-1.5 text-xs font-bold">Approve (payment received)</button><button disabled={busy === p.id} onClick={() => decide(p, false)} className="rounded-full bg-red-500/90 text-white px-4 py-1.5 text-xs font-bold">Reject</button></div>
+        </div>
+      ))}
+      <p className="font-semibold mt-4 mb-1 text-sm">Settings</p>
+      {cfg && <div className="rounded-2xl bg-muted p-3 space-y-2 text-sm">
+        <label className="flex items-center gap-2"><input type="checkbox" checked={cfg.enabled} onChange={(e) => setCfg({ ...cfg, enabled: e.target.checked })} />Show the Pakistan option to students</label>
+        <p className="text-xs text-foreground/60">Accounts that receive the money, one per line: <b>Name | Account title | Number</b></p>
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder={"Easypaisa | Your name | 03XX XXXXXXX\nJazzCash | Your name | 03XX XXXXXXX"} className="w-full bg-background rounded-xl px-3 py-2 outline-none" />
+        <div className="flex items-center gap-2"><span className="text-xs">Pakistani rupees for ₹1:</span><input value={cfg.pkrPerInr} inputMode="decimal" onChange={(e) => setCfg({ ...cfg, pkrPerInr: e.target.value as any })} className="w-20 bg-background rounded-xl px-3 py-1.5 outline-none" /><span className="text-xs text-foreground/50">e.g. ₹100 → Rs {pkrFor(100, Number(cfg.pkrPerInr) || 3.3)}</span></div>
+        <input value={cfg.note} onChange={(e) => setCfg({ ...cfg, note: e.target.value })} placeholder="Note for students (optional)" className="w-full bg-background rounded-xl px-3 py-2 outline-none" />
+        <button onClick={save} className="rounded-full bg-primary text-primary-foreground px-5 py-2 font-semibold">Save settings</button>
+      </div>}
     </>
   );
 }

@@ -502,7 +502,9 @@ service cloud.firestore {
     // Tickets for paid sessions and classes: written only by the payment server
     match /tickets/{tid} {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || resource.data.hostId == request.auth.uid || isAdmin());
-      allow write: if false;
+      // card payments are written by the payment server; the admin writes one when a Pakistan payment is approved
+      allow create: if isAdmin();
+      allow update, delete: if false;
     }
 
     // Islamic School: classes, enrolled students and automatic attendance
@@ -515,6 +517,7 @@ service cloud.firestore {
       match /students/{sid} {
         allow read: if signedIn() && (sid == request.auth.uid || isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
         // a student can join a FREE class on their own; paid classes are joined by the payment server
+        allow create: if isAdmin();
         allow create: if signedIn() && sid == request.auth.uid && request.resource.data.uid == request.auth.uid
                       && get(/databases/$(database)/documents/classes/$(cid)).data.get('fee', 0) == 0
                       && get(/databases/$(database)/documents/classes/$(cid)).data.get('active', true) == true;
@@ -588,6 +591,19 @@ service cloud.firestore {
                     && request.resource.data.get('note', '').size() <= 300;
       allow read: if signedIn() && (isAdmin() || resource.data.reporterId == request.auth.uid);
       allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // Pakistan payments (Easypaisa / JazzCash / bank): settings by the admin, requests by students, decided by the admin
+    match /pkConfig/{cid} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    match /manualPayments/{mid} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'pending'
+                    && request.resource.data.trxId is string && request.resource.data.trxId.size() >= 4 && request.resource.data.trxId.size() <= 40;
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow update: if isAdmin();
       allow delete: if isAdmin();
     }
   }
