@@ -59,7 +59,7 @@ export default function Books() {
           : <input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="Link of the PDF / online book (https://…)" className={inputCls} />}
         {busy === "add" && src === "file" && <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-emerald-400 transition-all" style={{ width: `${pct}%` }} /></div>}
         <input value={f.price} inputMode="numeric" onChange={(e) => setF({ ...f, price: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder="Price in ₹ (leave empty for FREE)" className={inputCls} />
-        <p className="text-xs text-white/50">{parseInt(f.price) > 0 ? "Paid: the link is hidden until someone buys. You get 80%." : "Free: everyone can read it."}</p>
+        <p className="text-xs text-white/50">{parseInt(f.price) > 0 ? "Paid: the link is hidden until someone buys. You get 100%." : "Free: everyone can read it."}</p>
         <div className="flex gap-2"><Btn disabled={busy === "add"} onClick={publish} className="flex-1">{busy === "add" ? (src === "file" ? `Uploading ${pct}%…` : "Publishing…") : "Publish"}</Btn><button onClick={() => setAdd(false)} className="px-4 rounded-2xl bg-white/10">Cancel</button></div></div></Card>}</div>}
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search books or authors" className={inputCls + " mb-2"} />
       <div className="flex gap-1.5 overflow-x-auto pb-2 mb-2">{["All", ...BOOK_CATS].map((c) => <button key={c} onClick={() => setCat(c)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs ${cat === c ? "bg-white text-black font-semibold" : "bg-white/10"}`}>{c}</button>)}</div>

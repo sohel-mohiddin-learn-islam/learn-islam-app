@@ -3,7 +3,7 @@ import { db } from "./firebase";
 import { authedPost, checkPayment, startBrowserPayment } from "./ads";
 
 export const TIP_AMOUNTS = [10, 20, 50, 100, 200];
-export const CREATOR_SHARE = 0.8; // creator keeps 80%, the app keeps 20%
+export const CREATOR_SHARE = 1; // creator keeps 100%, no commission
 export const MIN_PAYOUT = 100;
 
 export type Tip = { id: string; fromId: string; fromName: string; toId: string; toName: string; amount: number; creatorShare: number; paymentId: string; postId?: string; createdAt: number };

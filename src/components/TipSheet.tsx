@@ -34,7 +34,7 @@ export default function TipSheet({ to, postId, onClose }: { to: { id: string; na
         ) : (
           <>
             <p className="font-bold text-lg">Tip {to.name}</p>
-            <p className="text-sm text-foreground/60 mb-3">The creator receives 80% of your tip. The rest supports the app.</p>
+            <p className="text-sm text-foreground/60 mb-3">The creator receives 100% of your tip.</p>
             <div className="grid grid-cols-5 gap-2 mb-3">
               {TIP_AMOUNTS.map((a) => <button key={a} onClick={() => setAmt(a)} className={`rounded-xl py-3 font-semibold border ${amt === a ? "border-primary bg-primary/10" : "border-border"}`}>₹{a}</button>)}
             </div>

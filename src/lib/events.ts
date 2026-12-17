@@ -5,7 +5,7 @@ import { authedPost } from "./ads";
 import { pushTo } from "./notifications";
 
 /* ---------- events: live online sessions and masjid events ---------- */
-export type EventItem = { id: string; kind: "live" | "masjid"; title: string; desc: string; startAt: number; endAt: number; place: string; link: string; hostId: string; hostName: string; status: "pending" | "approved"; createdAt: number; recordingUrl?: string; liveNow?: boolean; chatOff?: boolean; price?: number; classId?: string };
+export type EventItem = { id: string; kind: "live" | "masjid"; title: string; desc: string; startAt: number; endAt: number; place: string; link: string; hostId: string; hostName: string; status: "pending" | "approved"; createdAt: number; recordingUrl?: string; liveNow?: boolean; chatOff?: boolean; price?: number; classId?: string; coHosts?: string[]; coHostNames?: Record<string, string> };
 const mapE = (s: any) => s.docs.map((d: any) => ({ id: d.id, ...d.data() })) as EventItem[];
 async function approvedAll(): Promise<EventItem[]> { return mapE(await getDocs(query(collection(db, "events"), where("status", "==", "approved"), limit(300)))); }
 /** Not yet finished (includes live now). Filtered here so no special index is needed. */
@@ -63,6 +63,8 @@ export function notifyFollowers(hostId: string, title: string, body: string, rou
 }
 
 /* ---------- letting a viewer speak (host only; the server changes the viewer's permission) ---------- */
+/** The host adds or removes co-scholars who can broadcast in the same live room (max 6). */
+export const setCoHosts = (id: string, coHosts: string[], coHostNames: Record<string, string>) => updateDoc(doc(db, "events", id), { coHosts: coHosts.slice(0, 6), coHostNames });
 export const grantSpeak = (eventId: string, who: string, allow: boolean) => authedPost("/live/grant", { eventId, who, allow });
 
 /* ---------- invites ---------- */

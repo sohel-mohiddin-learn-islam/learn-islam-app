@@ -4,7 +4,7 @@ import { authedPost, checkPayment } from "./ads";
 
 /* Paid sessions and paid classes. The price is set by the scholar; free is 0.
    Money goes to the app's Razorpay account; the scholar's share is tracked here and paid out by the admin. */
-export const SCHOLAR_SHARE = 0.8;
+export const SCHOLAR_SHARE = 1; // scholars keep 100%, no commission
 export type Ticket = { id: string; uid: string; targetKind: "event" | "class" | "book"; targetId: string; hostId: string; title: string; amount: number; paymentId: string; createdAt: number };
 
 const PENDING = "li_pending_ticket";
