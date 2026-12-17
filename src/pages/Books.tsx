@@ -4,7 +4,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { isScholar } from "@/lib/events";
 import { BOOK_CATS, MAX_DOC_MB, REPORT_REASONS, addBook, bookUrl, deleteBook, listBooks, myReportedIds, reportBook, type Book } from "@/lib/books";
 import { uploadDocument } from "@/lib/posts";
-import { checkPendingTicket, getPendingTicket, myTickets, startTicket } from "@/lib/tickets";
+import PaySheet, { type PayTarget } from "@/components/PaySheet";
+import { checkPendingTicket, getPendingTicket, myTickets } from "@/lib/tickets";
 
 const openLink = async (u: string) => { try { const { Browser } = await import("@capacitor/browser"); await Browser.open({ url: u }); } catch { window.open(u, "_blank"); } };
 
@@ -12,7 +13,7 @@ const openLink = async (u: string) => { try { const { Browser } = await import("
 export default function Books() {
   const { user } = useAuth();
   const [list, setList] = useState<Book[] | null>(null), [mine, setMine] = useState<string[]>([]), [scholar, setScholar] = useState(false), [q, setQ] = useState(""), [cat, setCat] = useState("All"), [msg, setMsg] = useState(""), [busy, setBusy] = useState("");
-  const [src, setSrc] = useState<"file" | "link">("file"), [file, setFile] = useState<File | null>(null), [pct, setPct] = useState(0), [rep, setRep] = useState<Book | null>(null), [reason, setReason] = useState(REPORT_REASONS[0]), [note, setNote] = useState(""), [reported, setReported] = useState<string[]>([]);
+  const [payT, setPayT] = useState<PayTarget | null>(null), [src, setSrc] = useState<"file" | "link">("file"), [file, setFile] = useState<File | null>(null), [pct, setPct] = useState(0), [rep, setRep] = useState<Book | null>(null), [reason, setReason] = useState(REPORT_REASONS[0]), [note, setNote] = useState(""), [reported, setReported] = useState<string[]>([]);
   const [add, setAdd] = useState(false), [f, setF] = useState({ title: "", desc: "", category: "Other", lang: "English", price: "", url: "" });
   const load = () => { listBooks().then(setList).catch(() => setList([])); if (user) { myTickets(user.uid).then((t) => setMine(t.map((x) => x.targetId))).catch(() => {}); myReportedIds(user.uid).then(setReported); } };
   useEffect(() => { load(); if (user) isScholar(user.uid).then(setScholar); }, [user?.uid]);
@@ -43,7 +44,7 @@ export default function Books() {
     setBusy("");
   };
   const read = async (b: Book) => { setBusy(b.id); const u = b.url || (await bookUrl(b.id)); setBusy(""); if (u) openLink(u); else setMsg("Could not open. Try again in a moment."); };
-  const buy = async (b: Book) => { if (!user) return setMsg("Please sign in."); setBusy(b.id); setMsg(""); try { await startTicket(user, "book", b.id, b.title, b.price); setMsg("Complete the payment in the browser, then come back. The book unlocks by itself."); } catch (x: any) { setMsg(x?.message || "Could not start the payment."); } setBusy(""); };
+  const buy = (b: Book) => { if (!user) return setMsg("Please sign in."); setMsg(""); setPayT({ kind: "book", id: b.id, title: b.title }); };
   const shown = (list || []).filter((b) => (cat === "All" || b.category === cat) && (!q.trim() || (b.title + " " + b.author).toLowerCase().includes(q.trim().toLowerCase())));
   return (
     <Shell title="Digital books">
@@ -77,6 +78,7 @@ export default function Books() {
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={300} placeholder="What is wrong? (optional)" className={inputCls + " mt-3"} />
           <div className="flex gap-2 mt-3"><Btn disabled={busy === "rep"} onClick={sendReport} className="flex-1" style={{ background: "#ef4444", color: "#fff" }}>{busy === "rep" ? "Sending…" : "Send report"}</Btn><button onClick={() => setRep(null)} className="px-4 rounded-2xl bg-white/10">Cancel</button></div>
         </div></div>}
+      {payT && <PaySheet target={payT} onClose={() => setPayT(null)} onStarted={setMsg} />}
     </Shell>
   );
 }

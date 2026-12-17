@@ -4,7 +4,8 @@ import Shell, { Btn, Card, Hero, inputCls } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocal } from "@/lib/local";
 import { scheduleNote, cancelNote } from "@/lib/notify";
-import { SCHOLAR_SHARE, checkPendingTicket, getPendingTicket, myTickets, startTicket } from "@/lib/tickets";
+import PaySheet, { type PayTarget } from "@/components/PaySheet";
+import { SCHOLAR_SHARE, checkPendingTicket, getPendingTicket, myTickets } from "@/lib/tickets";
 import { getPrivateMedia, isGated, answerInSession, askInSession, createEvent, notifyFollowers, deleteEvent, deleteQA, getQA, isScholar, myEvents, pastEvents, setRecording, upcomingEvents, type EventItem, type QA } from "@/lib/events";
 
 const fmt = (t: number) => new Date(t).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -39,7 +40,7 @@ export default function Events() {
   const [list, setList] = useState<EventItem[] | null>(null), [mine, setMine] = useState<EventItem[]>([]), [scholar, setScholar] = useState(false);
   const [past, setPast] = useState<EventItem[] | null>(null), [tab, setTab] = useState<"live" | "soon" | "past" | "add">("soon"), [rem, setRem] = useLocal<string[]>("li_event_rem", []), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
   const [f, setF] = useState({ kind: "masjid" as "live" | "masjid", title: "", desc: "", date: "", time: "", mins: "90", place: "", link: "", price: "" });
-  const [tix, setTix] = useState<string[]>([]), [media, setMedia] = useState<Record<string, { link?: string; recordingUrl?: string } | null>>({}), [paying, setPaying] = useState("");
+  const [tix, setTix] = useState<string[]>([]), [media, setMedia] = useState<Record<string, { link?: string; recordingUrl?: string } | null>>({}), [paying, setPaying] = useState(""), [payT, setPayT] = useState<PayTarget | null>(null);
   const load = () => { upcomingEvents().then(setList).catch(() => setList([])); if (user) myEvents(user.uid).then(setMine).catch(() => {}); };
   useEffect(() => { if (tab === "past" && past === null) pastEvents().then(setPast).catch(() => setPast([])); }, [tab]);
   useEffect(() => { load(); if (user) isScholar(user.uid).then(setScholar); }, [user?.uid]);
@@ -50,7 +51,7 @@ export default function Events() {
   useEffect(() => { if (!user || !getPendingTicket()) return; let n = 0; const t = setInterval(async () => { n++; const r = await checkPendingTicket().catch(() => "wait" as const); if (r === "paid") { clearInterval(t); setMsg("Payment received. Your ticket is ready."); loadTix(); } else if (r === "failed" || r === "none" || n > 60) { clearInterval(t); if (r === "failed") setMsg("Payment was not completed."); } }, 4000); return () => clearInterval(t); }, [user?.uid]);
   // Link and recording of paid sessions come from a private document, only for people who may see it.
   useEffect(() => { const all = [...(list || []), ...(past || []), ...mine]; all.forEach((e) => { if (isGated(e) && !(e.id in media) && user && (user.uid === e.hostId || tix.includes(e.id))) { setMedia((m) => ({ ...m, [e.id]: null })); getPrivateMedia(e.id).then((x) => setMedia((m) => ({ ...m, [e.id]: x }))); } }); }, [list, past, mine, tix, user?.uid]);
-  const buy = async (e: EventItem) => { if (!user) return setMsg("Please sign in."); setPaying(e.id); setMsg(""); try { await startTicket(user, "event", e.id, e.title, e.price || 0); setMsg("Complete the payment in the browser, then come back here. The ticket unlocks by itself."); } catch (x: any) { setMsg(x?.message || "Could not start the payment."); } setPaying(""); };
+  const buy = (e: EventItem) => { if (!user) return setMsg("Please sign in."); setMsg(""); setPayT({ kind: "event", id: e.id, title: e.title }); };
   const remind = async (e: EventItem) => {
     const id = hashId(e.id);
     if (rem.includes(e.id)) { cancelNote(id); setRem(rem.filter((x) => x !== e.id)); return; }
@@ -104,6 +105,7 @@ export default function Events() {
           {f.kind === "masjid" ? <input value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} placeholder="Masjid name and address" className={inputCls} /> : <input value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} placeholder="Optional: YouTube live link. Leave empty to stream inside the app" className={inputCls} />}
           {scholar && <div><input value={f.price} inputMode="numeric" onChange={(e) => setF({ ...f, price: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder="Price in ₹ (leave empty for FREE)" className={inputCls} /><p className="text-xs text-white/50 mt-1">{parseInt(f.price) > 0 ? `Viewers pay ₹${Math.min(5000, parseInt(f.price))} for the live session and the recording. You get ${Math.round(SCHOLAR_SHARE * 100)}%.` : "Free for everyone."}</p></div>}
           <Btn disabled={busy} onClick={submit} className="w-full">{busy ? "Sending…" : scholar ? "Publish" : "Send for approval"}</Btn></div></Card>}
+      {payT && <PaySheet target={payT} onClose={() => setPayT(null)} onStarted={setMsg} />}
     </Shell>
   );
 }

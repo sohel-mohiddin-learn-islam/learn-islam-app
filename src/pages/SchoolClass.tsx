@@ -4,7 +4,8 @@ import Shell, { Btn, Card, inputCls } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { deleteEvent } from "@/lib/events";
 import { schoolId, callStudents, classSessions, classStudents, createSession, deleteClass, getClass, getStudent, joinFreeClass, leaveClass, myAttendance, setClassActive, type Attend, type SClass, type Student } from "@/lib/school";
-import { checkPendingTicket, getPendingTicket, startTicket } from "@/lib/tickets";
+import PaySheet from "@/components/PaySheet";
+import { checkPendingTicket, getPendingTicket } from "@/lib/tickets";
 import type { EventItem } from "@/lib/events";
 
 const fmt = (t: number) => new Date(t).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -15,7 +16,7 @@ export default function SchoolClass() {
   const { user } = useAuth();
   const [, go] = useLocation();
   const [c, setC] = useState<SClass | null | undefined>(undefined), [me, setMe] = useState<Student | null>(null), [sess, setSess] = useState<EventItem[]>([]), [stu, setStu] = useState<Student[]>([]), [att, setAtt] = useState<Attend[]>([]);
-  const [msg, setMsg] = useState(""), [busy, setBusy] = useState(false), [f, setF] = useState({ title: "", date: "", time: "", mins: "60" }), [call, setCall] = useState<{ id: string; done: number; total: number } | null>(null);
+  const [msg, setMsg] = useState(""), [busy, setBusy] = useState(false), [f, setF] = useState({ title: "", date: "", time: "", mins: "60" }), [call, setCall] = useState<{ id: string; done: number; total: number } | null>(null), [payOpen, setPayOpen] = useState(false);
   const stopRef = useRef(false);
   const teacher = !!user && c?.teacherId === user.uid;
   const load = async () => {
@@ -37,7 +38,7 @@ export default function SchoolClass() {
     if (!user) return setMsg("Please sign in first.");
     setBusy(true); setMsg("");
     try {
-      if (c.fee > 0) { await startTicket(user, "class", c.id, c.title, c.fee); setMsg("Complete the payment in the browser, then come back. You will be added by itself."); }
+      if (c.fee > 0) { setPayOpen(true); }
       else { await joinFreeClass(cid, user); await load(); }
     } catch (x: any) { setMsg(x?.message || "Could not join."); }
     setBusy(false);
@@ -102,6 +103,7 @@ export default function SchoolClass() {
 
       {teacher && <><p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-3 px-1">Students ({stu.length})</p>
         <Card>{stu.length === 0 && <p className="text-sm text-white/60">No students yet.</p>}{stu.map((s) => <div key={s.id} className="flex items-center gap-2 py-1.5 text-sm"><span className="flex-1 truncate">{s.name} <span className="ml-1 font-mono text-[11px] font-bold text-sky-300">{schoolId(s.uid)}</span></span><span className="text-xs text-white/40">{s.paid ? "paid" : "free"}</span><button onClick={async () => { if (confirm(`Remove ${s.name}?`)) { await leaveClass(cid, s.uid).catch(() => {}); load(); } }} className="text-xs text-white/40 underline">Remove</button></div>)}</Card></>}
+      {payOpen && <PaySheet target={{ kind: "class", id: c.id, title: c.title }} onClose={() => setPayOpen(false)} onStarted={setMsg} />}
     </Shell>
   );
 }

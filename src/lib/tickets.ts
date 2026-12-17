@@ -1,6 +1,6 @@
 import { collection, doc, getDoc, getDocs, limit, query, where } from "firebase/firestore";
 import { db } from "./firebase";
-import { authedPost, checkPayment, startBrowserPayment } from "./ads";
+import { authedPost, checkPayment } from "./ads";
 
 /* Paid sessions and paid classes. The price is set by the scholar; free is 0.
    Money goes to the app's Razorpay account; the scholar's share is tracked here and paid out by the admin. */
@@ -12,10 +12,18 @@ export type PendingTicket = { linkId: string; kind: "event" | "class" | "book"; 
 export const getPendingTicket = (): PendingTicket | null => { try { return JSON.parse(localStorage.getItem(PENDING) || "null"); } catch { return null; } };
 export const setPendingTicket = (p: PendingTicket | null) => { try { p ? localStorage.setItem(PENDING, JSON.stringify(p)) : localStorage.removeItem(PENDING); } catch { /* ignore */ } };
 
-export async function startTicket(user: { email?: string | null; displayName?: string | null }, kind: "event" | "class" | "book", targetId: string, title: string, amount: number) {
-  const linkId = await startBrowserPayment(amount, `${kind === "class" ? "Class admission" : kind === "book" ? "Book" : "Session ticket"}: ${title.slice(0, 60)}`, user.email, user.displayName, { kind: "ticket", toId: kind, campaignId: targetId, campaignTitle: title.slice(0, 80) });
-  setPendingTicket({ linkId, kind, targetId, title, amount });
-  return linkId;
+export type Quote = { inr: number; usd: number; rate: number };
+/** Price in rupees and in dollars (the server reads the price from the database). */
+export const quoteTicket = (kind: "event" | "class" | "book", targetId: string): Promise<Quote> => authedPost("/pay/ticket/create", { kind, targetId, quote: true });
+/** True when the phone looks like it is in India (so rupees are the default). */
+export const looksIndian = () => { try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; return z === "Asia/Calcutta" || z === "Asia/Kolkata"; } catch { return true; } };
+
+/** Starts a payment in rupees (UPI, cards, netbanking) or dollars (international cards). */
+export async function startTicket(user: { email?: string | null; displayName?: string | null }, kind: "event" | "class" | "book", targetId: string, title: string, amount: number, currency: "INR" | "USD" = "INR") {
+  const { id, url } = await authedPost("/pay/ticket/create", { kind, targetId, currency, email: user.email, name: user.displayName });
+  try { const { Browser } = await import("@capacitor/browser"); await Browser.open({ url }); } catch { window.open(url, "_blank"); }
+  setPendingTicket({ linkId: id, kind, targetId, title, amount });
+  return id;
 }
 
 /** Checks the pending payment once. "paid" = ticket saved, "wait" = not paid yet, "failed" = expired or cancelled. */
