@@ -7,12 +7,15 @@ export type PayTarget = { kind: "event" | "class" | "book"; id: string; title: s
 /** Asks how the buyer wants to pay: in rupees (India) or in dollars with an international card (anywhere in the world). */
 export default function PaySheet({ target, onClose, onStarted }: { target: PayTarget; onClose: () => void; onStarted: (msg: string) => void }) {
   const { user } = useAuth();
+  const [phone, setPhone] = useState(() => { try { return localStorage.getItem("li_pay_phone") || ""; } catch { return ""; } });
   const [q, setQ] = useState<Quote | null>(null), [err, setErr] = useState(""), [busy, setBusy] = useState(false), indian = looksIndian();
   useEffect(() => { quoteTicket(target.kind, target.id).then(setQ).catch((e) => setErr(e?.message || "Could not get the price.")); }, [target.id]);
   const pay = async (cur: "INR" | "USD") => {
     if (!user || !q) return;
+    const contact = phone.replace(/[^\d+]/g, "");
+    if (cur === "USD" && !/^\+\d{8,15}$/.test(contact)) return setErr("International payments need your mobile number with the country code, for example +92 300 1234567.");
     setBusy(true); setErr("");
-    try { await startTicket(user, target.kind, target.id, target.title, q.inr, cur); onStarted("Complete the payment in the browser, then come back here. It unlocks by itself."); onClose(); }
+    try { if (cur === "USD") { try { localStorage.setItem("li_pay_phone", phone); } catch { /* ignore */ } } await startTicket(user, target.kind, target.id, target.title, q.inr, cur, cur === "USD" ? contact : ""); onStarted("Complete the payment in the browser, then come back here. It unlocks by itself."); onClose(); }
     catch (e: any) { setErr(e?.message || "Could not start the payment."); }
     setBusy(false);
   };
@@ -27,6 +30,7 @@ export default function PaySheet({ target, onClose, onStarted }: { target: PayTa
       <div className="w-full max-w-sm rounded-3xl bg-[#1a2234] border border-white/15 p-5 text-white" onClick={(e) => e.stopPropagation()}>
         <p className="text-lg font-bold">Choose how to pay</p><p className="text-xs text-white/55 truncate">{target.title}</p>
         <div className="mt-3 space-y-2">{indian ? <><Opt cur="INR" main /><Opt cur="USD" main={false} /></> : <><Opt cur="USD" main /><Opt cur="INR" main={false} /></>}</div>
+        <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="Mobile number with country code (for $ payment), e.g. +92 300 1234567" className="w-full mt-3 bg-white/10 rounded-xl px-3 py-2.5 text-sm outline-none placeholder:text-white/40" />
         {!indian && <p className="text-xs text-white/50 mt-3">Outside India? Use the dollar option with a card that is allowed for online international payments (your bank app can switch this on).</p>}
         {err && <p className="text-sm text-amber-300 mt-3">{err}</p>}
         <button onClick={onClose} className="w-full mt-3 rounded-2xl bg-white/10 py-2.5 text-sm">Cancel</button>

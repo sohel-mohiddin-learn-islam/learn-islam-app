@@ -23,8 +23,8 @@ export async function quoteTicket(kind: "event" | "class" | "book", targetId: st
 export const looksIndian = () => { try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; return z === "Asia/Calcutta" || z === "Asia/Kolkata"; } catch { return true; } };
 
 /** Starts a payment in rupees (UPI, cards, netbanking) or dollars (international cards). */
-export async function startTicket(user: { email?: string | null; displayName?: string | null }, kind: "event" | "class" | "book", targetId: string, title: string, amount: number, currency: "INR" | "USD" = "INR") {
-  const { id, url } = await authedPost("/pay/ticket/create", { kind, targetId, currency, email: user.email, name: user.displayName });
+export async function startTicket(user: { email?: string | null; displayName?: string | null }, kind: "event" | "class" | "book", targetId: string, title: string, amount: number, currency: "INR" | "USD" = "INR", contact = "") {
+  const { id, url } = await authedPost("/pay/ticket/create", { kind, targetId, currency, email: user.email, name: user.displayName, ...(contact ? { contact } : {}) });
   try { const { Browser } = await import("@capacitor/browser"); await Browser.open({ url }); } catch { window.open(url, "_blank"); }
   setPendingTicket({ linkId: id, kind, targetId, title, amount });
   return id;
