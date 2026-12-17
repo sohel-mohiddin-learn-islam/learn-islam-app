@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { collection, deleteDoc, doc, getDocs, limit, query, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { Ticket } from "@/lib/tickets";
+import { dismissBookReports, listBookReports, removeReportedBook, type BookReport } from "@/lib/books";
 import { SCHOLAR_SHARE } from "@/lib/tickets";
 
 const load = async (c: string) => { try { return (await getDocs(query(collection(db, c), limit(300)))).docs.map((d) => ({ id: d.id, ...(d.data() as any) })); } catch { return null; } };
@@ -63,6 +64,30 @@ export default function AdminEdu({ mode }: { mode: "edu" | "money" }) {
 
       <h2 className="font-bold mt-6 mb-2">Digital books</h2>{none(books)}
       <div className="divide-y divide-border">{(books || []).map((b) => <div key={b.id} className="flex items-center gap-2 py-2 text-sm"><div className="flex-1 min-w-0"><p className="font-semibold truncate">{b.title}</p><p className="text-xs text-foreground/55">{b.author} · {b.price > 0 ? inr(b.price) : "Free"}</p></div><button onClick={() => confirm("Delete this book?") && act(() => deleteDoc(doc(db, "books", b.id)))} className="text-xs underline text-red-500">Delete</button></div>)}</div>
+    </>
+  );
+}
+
+/** Admin: books that readers have reported. Remove the book, or dismiss the reports. */
+export function BookReports() {
+  const [list, setList] = useState<BookReport[] | null>(null), [open, setOpen] = useState("");
+  const [, go] = useLocation();
+  const load = () => listBookReports().then(setList).catch(() => setList(null));
+  useEffect(() => { load(); }, []);
+  const groups = useMemo(() => { const m = new Map<string, BookReport[]>(); (list || []).forEach((r) => m.set(r.bookId, [...(m.get(r.bookId) || []), r])); return [...m.entries()].sort((a, b) => b[1].length - a[1].length); }, [list]);
+  return (
+    <>
+      <h2 className="font-bold mt-8 mb-2">Reported books ({groups.length})</h2>
+      {list === null && <p className="text-sm text-foreground/50">Could not load. Publish the latest Firestore rules.</p>}
+      {list && groups.length === 0 && <p className="text-sm text-foreground/50">No reported books.</p>}
+      {groups.map(([id, rs]) => (
+        <div key={id} className="rounded-2xl bg-muted p-3 mb-2 text-sm">
+          <p className="font-semibold">{rs[0].title} <span className="ml-1 rounded-full bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5">{rs.length} report{rs.length > 1 ? "s" : ""}</span></p>
+          <p className="text-xs text-foreground/60 mt-1">{[...new Set(rs.map((r) => r.reason))].join(" · ")}</p>
+          {open === id && <div className="mt-2 space-y-1">{rs.map((r) => <p key={r.id} className="text-xs"><b>{r.reporterName}</b>: {r.reason}{r.note ? ` — ${r.note}` : ""}</p>)}</div>}
+          <div className="flex gap-3 text-xs mt-2"><button onClick={() => setOpen(open === id ? "" : id)} className="underline">{open === id ? "Hide details" : "Details"}</button><button onClick={() => go("/books")} className="underline">Open books</button><button onClick={async () => { await dismissBookReports(id).catch(() => {}); load(); }} className="underline">Dismiss</button><button onClick={async () => { if (confirm("Remove this book for everyone?")) { await removeReportedBook(id).catch(() => {}); load(); } }} className="underline text-red-500">Remove book</button></div>
+        </div>
+      ))}
     </>
   );
 }

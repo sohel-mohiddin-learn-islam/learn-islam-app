@@ -116,6 +116,13 @@ async function chunkedUpload(
   return last;
 }
 
+/** Uploads a book or document (PDF, EPUB, Word, text…) and returns its link. */
+export async function uploadDocument(file: File, onProgress?: ProgressFn): Promise<string> {
+  const data = await chunkedUpload(file, file.name || "book.pdf", "raw", onProgress);
+  if (!data.secure_url) throw new Error("The file could not be uploaded.");
+  return data.secure_url;
+}
+
 export async function uploadVideo(
   file: File,
   userId: string,

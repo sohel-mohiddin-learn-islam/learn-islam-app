@@ -13,7 +13,7 @@ import { answerQuestion, openQuestions, type Question } from "@/lib/scholar";
 import { closeCampaign, createCampaign, donationsFor, getCampaigns, recalcRaised, type Campaign, type Donation } from "@/lib/community";
 import { clearErrors, getErrors, type AppError } from "@/lib/errors";
 import { addScholar, approveEvent, deleteEvent, getScholars, pendingEvents, removeScholar, type EventItem, type Scholar } from "@/lib/events";
-import AdminEdu from "./AdminEdu";
+import AdminEdu, { BookReports } from "./AdminEdu";
 import VerifiedBadge, { markVerified } from "@/components/VerifiedBadge";
 
 type U = { uid: string; name: string; photo: string | null; verified: boolean };
@@ -177,6 +177,7 @@ export default function Admin() {
       {tab === "over" && (<>
       <div className="grid grid-cols-2 gap-2 mt-3">{([["🛡️ To review", appeals.length + rpts.length + reports.length + evs.length, "mod"], ["❓ Open questions", qs.length, "mod"], ["💰 Payouts waiting", pays.filter((x) => x.status === "pending").length, "money"], ["🎬 Naat requests", reqs.filter((r) => r.status === "pending").length, "content"]] as const).map(([l, n, t]) => <button key={l} onClick={() => setTab(t)} className={`rounded-2xl p-3 text-left ${n > 0 ? "bg-red-500/10 border border-red-500/30" : "bg-muted"}`}><p className="text-2xl font-extrabold">{n}</p><p className="text-xs text-foreground/60">{l}</p></button>)}</div>
       </>)}
+      {tab === "mod" && <BookReports />}
       {tab === "edu" && <AdminEdu mode="edu" />}
       {tab === "money" && <AdminEdu mode="money" />}
       {tab === "mod" && (<>
