@@ -5,7 +5,7 @@ import { db } from "@/lib/firebase";
 import type { Ticket } from "@/lib/tickets";
 import { approvePk, getPkConfig, listPk, pkrFor, rejectPk, savePkConfig, type PkConfig, type PkPayment } from "@/lib/pkpay";
 import { dismissBookReports, listBookReports, removeReportedBook, type BookReport } from "@/lib/books";
-import { SCHOLAR_SHARE } from "@/lib/tickets";
+import { getScholars, shareOf, type Scholar } from "@/lib/events";
 
 const load = async (c: string) => { try { return (await getDocs(query(collection(db, c), limit(300)))).docs.map((d) => ({ id: d.id, ...(d.data() as any) })); } catch { return null; } };
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
@@ -14,21 +14,22 @@ const day = (t: number) => new Date(t).toLocaleDateString(undefined, { day: "num
 /** Admin: education overview and ticket money (paid sessions, classes, books). mode "edu" = manage content, "money" = revenue. */
 export default function AdminEdu({ mode }: { mode: "edu" | "money" }) {
   const [, go] = useLocation();
-  const [classes, setClasses] = useState<any[] | null>(null), [exams, setExams] = useState<any[] | null>(null), [books, setBooks] = useState<any[] | null>(null), [tix, setTix] = useState<Ticket[] | null>(null), [msg, setMsg] = useState("");
-  const reload = () => { load("classes").then(setClasses); load("exams").then(setExams); load("books").then(setBooks); load("tickets").then((t) => setTix(t as Ticket[] | null)); };
+  const [classes, setClasses] = useState<any[] | null>(null), [exams, setExams] = useState<any[] | null>(null), [books, setBooks] = useState<any[] | null>(null), [tix, setTix] = useState<Ticket[] | null>(null), [msg, setMsg] = useState(""), [schs, setSchs] = useState<Scholar[]>([]);
+  const reload = () => { getScholars().then(setSchs).catch(() => {}); load("classes").then(setClasses); load("exams").then(setExams); load("books").then(setBooks); load("tickets").then((t) => setTix(t as Ticket[] | null)); };
   useEffect(() => { reload(); }, []);
 
   const money = useMemo(() => {
     const list = tix || [];
-    const gross = list.reduce((a, t) => a + (t.amount || 0), 0), scholar = Math.floor(gross * SCHOLAR_SHARE);
+    const sh = new Map(schs.map((s) => [s.uid, shareOf(s)] as const)), pct = (id: string) => (sh.has(id) ? sh.get(id)! : 1);
+    const gross = list.reduce((a, t) => a + (t.amount || 0), 0), scholar = list.reduce((a, t) => a + Math.floor((t.amount || 0) * pct(t.hostId)), 0);
     const names = new Map<string, string>();
     (classes || []).forEach((c) => names.set(c.teacherId, c.teacherName)); (books || []).forEach((b) => names.set(b.authorId, b.author)); (exams || []).forEach((e) => names.set(e.teacherId, e.teacherName));
     const by = new Map<string, { n: number; sum: number }>();
     list.forEach((t) => { const x = by.get(t.hostId) || { n: 0, sum: 0 }; x.n++; x.sum += t.amount || 0; by.set(t.hostId, x); });
     const kinds = { event: 0, class: 0, book: 0 } as Record<string, number>; list.forEach((t) => { kinds[t.targetKind] = (kinds[t.targetKind] || 0) + (t.amount || 0); });
     const week = list.filter((t) => Date.now() - t.createdAt < 7 * 86400000).reduce((a, t) => a + (t.amount || 0), 0);
-    return { gross, scholar, platform: gross - scholar, week, kinds, rows: [...by.entries()].map(([id, x]) => ({ id, name: names.get(id) || id.slice(0, 6), ...x, share: Math.floor(x.sum * SCHOLAR_SHARE) })).sort((a, b) => b.sum - a.sum), recent: list.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 15) };
-  }, [tix, classes, books, exams]);
+    return { gross, scholar, platform: gross - scholar, week, kinds, rows: [...by.entries()].map(([id, x]) => ({ id, name: names.get(id) || id.slice(0, 6), ...x, share: Math.floor(x.sum * pct(id)), pc: Math.round(pct(id) * 100) })).sort((a, b) => b.sum - a.sum), recent: list.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 15) };
+  }, [tix, classes, books, exams, schs]);
 
   const act = async (fn: () => Promise<any>) => { try { await fn(); reload(); } catch { setMsg("Could not do that. Check the Firestore rules are published."); } };
   const Stat = ({ k, v, c }: { k: string; v: string; c?: string }) => <div className="rounded-xl bg-muted p-3 text-center"><p className={`text-lg font-extrabold ${c || ""}`}>{v}</p><p className="text-xs text-foreground/60">{k}</p></div>;
@@ -38,11 +39,11 @@ export default function AdminEdu({ mode }: { mode: "edu" | "money" }) {
     <>
       <h2 className="font-bold mt-4 mb-2">Ticket revenue (sessions, classes, books)</h2>
       {tix === null ? <p className="text-sm text-foreground/50">Could not load tickets. Publish the latest Firestore rules.</p> : <>
-        <div className="grid grid-cols-2 gap-2"><Stat k="Total sold" v={inr(money.gross)} /><Stat k="Last 7 days" v={inr(money.week)} /><Stat k={`Scholars (${Math.round(SCHOLAR_SHARE * 100)}%)`} v={inr(money.scholar)} c="text-amber-600" /><Stat k={`You (${Math.round((1 - SCHOLAR_SHARE) * 100)}%)`} v={inr(money.platform)} c="text-emerald-600" /></div>
+        <div className="grid grid-cols-2 gap-2"><Stat k="Total sold" v={inr(money.gross)} /><Stat k="Last 7 days" v={inr(money.week)} /><Stat k="Scholars (their shares)" v={inr(money.scholar)} c="text-amber-600" /><Stat k="You (rest)" v={inr(money.platform)} c="text-emerald-600" /></div>
         <p className="text-xs text-foreground/50 mt-2">Sessions {inr(money.kinds.event || 0)} · Classes {inr(money.kinds.class || 0)} · Books {inr(money.kinds.book || 0)}. Razorpay's own fee is taken from your side.</p>
         <p className="font-semibold mt-4 mb-1 text-sm">Owed to each scholar (from tickets)</p>
         {money.rows.length === 0 && <p className="text-sm text-foreground/50">No tickets sold yet.</p>}
-        <div className="divide-y divide-border">{money.rows.map((r) => <div key={r.id} className="flex items-center gap-2 py-2 text-sm"><span className="flex-1 truncate">{r.name}</span><span className="text-xs text-foreground/50">{r.n} sold</span><b>{inr(r.share)}</b></div>)}</div>
+        <div className="divide-y divide-border">{money.rows.map((r) => <div key={r.id} className="flex items-center gap-2 py-2 text-sm"><span className="flex-1 truncate">{r.name}</span><span className="text-xs text-foreground/50">{r.n} sold · {r.pc}%</span><b>{inr(r.share)}</b></div>)}</div>
         <p className="text-xs text-foreground/50 mt-1">The scholar asks for this from Earnings. Pay by UPI, then mark the request paid in "Creator payouts".</p>
         <p className="font-semibold mt-4 mb-1 text-sm">Latest tickets</p>
         <div className="divide-y divide-border">{money.recent.map((t) => <div key={t.id} className="flex items-center gap-2 py-1.5 text-xs"><span className="w-12 text-foreground/50">{day(t.createdAt)}</span><span className="flex-1 truncate">{t.title}</span><span className="text-foreground/50">{t.targetKind}</span><b>{inr(t.amount)}</b></div>)}</div></>}

@@ -5,7 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLocal } from "@/lib/local";
 import { scheduleNote, cancelNote } from "@/lib/notify";
 import PaySheet, { type PayTarget } from "@/components/PaySheet";
-import { SCHOLAR_SHARE, checkPendingTicket, getPendingTicket, myTickets } from "@/lib/tickets";
+import { checkPendingTicket, getPendingTicket, myTickets } from "@/lib/tickets";
 import { getPrivateMedia, isGated, answerInSession, askInSession, createEvent, notifyFollowers, deleteEvent, deleteQA, getQA, isScholar, myEvents, pastEvents, setRecording, upcomingEvents, type EventItem, type QA } from "@/lib/events";
 
 const fmt = (t: number) => new Date(t).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -103,7 +103,7 @@ export default function Events() {
           <div className="flex gap-2"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inputCls} /><input type="time" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} className={inputCls} /></div>
           <input value={f.mins} inputMode="numeric" onChange={(e) => setF({ ...f, mins: e.target.value.replace(/\D/g, "") })} placeholder="Length in minutes" className={inputCls} />
           {f.kind === "masjid" ? <input value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} placeholder="Masjid name and address" className={inputCls} /> : <input value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} placeholder="Optional: YouTube live link. Leave empty to stream inside the app" className={inputCls} />}
-          {scholar && <div><input value={f.price} inputMode="numeric" onChange={(e) => setF({ ...f, price: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder="Price in ₹ (leave empty for FREE)" className={inputCls} /><p className="text-xs text-white/50 mt-1">{parseInt(f.price) > 0 ? `Viewers pay ₹${Math.min(5000, parseInt(f.price))} for the live session and the recording. You get ${Math.round(SCHOLAR_SHARE * 100)}%.` : "Free for everyone."}</p></div>}
+          {scholar && <div><input value={f.price} inputMode="numeric" onChange={(e) => setF({ ...f, price: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder="Price in ₹ (leave empty for FREE)" className={inputCls} /><p className="text-xs text-white/50 mt-1">{parseInt(f.price) > 0 ? `Viewers pay ₹${Math.min(5000, parseInt(f.price))} for the live session and the recording. You get your share (set by the admin).` : "Free for everyone."}</p></div>}
           <Btn disabled={busy} onClick={submit} className="w-full">{busy ? "Sending…" : scholar ? "Publish" : "Send for approval"}</Btn></div></Card>}
       {payT && <PaySheet target={payT} onClose={() => setPayT(null)} onStarted={setMsg} />}
     </Shell>

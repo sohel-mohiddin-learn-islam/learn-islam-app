@@ -40,7 +40,10 @@ export const approveEvent = (id: string) => updateDoc(doc(db, "events", id), { s
 export const deleteEvent = (id: string) => deleteDoc(doc(db, "events", id));
 
 /* ---------- scholars ---------- */
-export type Scholar = { uid: string; name: string; bio: string; photo?: string | null; addedAt: number };
+export type Scholar = { uid: string; name: string; bio: string; photo?: string | null; addedAt: number; share?: number };
+/** Percent of each ticket sale the scholar keeps. Set by the admin per scholar; 100 when not set. */
+export const shareOf = (s?: { share?: number } | null) => { const n = typeof s?.share === "number" ? s.share : 100; return Math.min(100, Math.max(0, n)) / 100; };
+export const setScholarShare = (uid: string, pct: number) => updateDoc(doc(db, "scholars", uid), { share: Math.min(100, Math.max(0, Math.round(pct))) });
 export async function getScholars(): Promise<Scholar[]> { return (await getDocs(query(collection(db, "scholars"), limit(100)))).docs.map((d) => d.data() as Scholar); }
 export async function isScholar(uid: string): Promise<boolean> { try { return (await getDoc(doc(db, "scholars", uid))).exists(); } catch { return false; } }
 export const addScholar = (s: Scholar) => setDoc(doc(db, "scholars", s.uid), s);

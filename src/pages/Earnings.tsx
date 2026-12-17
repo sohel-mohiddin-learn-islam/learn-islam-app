@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { SCHOLAR_SHARE, hostTickets } from "@/lib/tickets";
+import { hostTickets } from "@/lib/tickets";
+import { getScholar, shareOf } from "@/lib/events";
 import { CREATOR_SHARE, MIN_PAYOUT, balanceOf, getMyPayouts, getTipsReceived, requestPayout, type Payout, type Tip } from "@/lib/tips";
 
 export default function Earnings() {
@@ -10,7 +11,7 @@ export default function Earnings() {
   const [upi, setUpi] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = () => { if (!user) return; Promise.all([getTipsReceived(user.uid), hostTickets(user.uid).catch(() => [])]).then(([t, k]) => setTips([...t, ...k.map((x) => ({ id: x.id, fromId: x.uid, fromName: `🎟 ${x.title}`, toId: user.uid, toName: "", amount: x.amount, creatorShare: Math.floor(x.amount * SCHOLAR_SHARE), paymentId: x.paymentId, createdAt: x.createdAt }) as Tip)].sort((a, b) => b.createdAt - a.createdAt))).catch(() => {}); getMyPayouts(user.uid).then(setPays).catch(() => {}); };
+  const load = () => { if (!user) return; Promise.all([getTipsReceived(user.uid), hostTickets(user.uid).catch(() => []), getScholar(user.uid)]).then(([t, k, sc]) => setTips([...t, ...k.map((x) => ({ id: x.id, fromId: x.uid, fromName: `🎟 ${x.title}`, toId: user.uid, toName: "", amount: x.amount, creatorShare: Math.floor(x.amount * shareOf(sc)), paymentId: x.paymentId, createdAt: x.createdAt }) as Tip)].sort((a, b) => b.createdAt - a.createdAt))).catch(() => {}); getMyPayouts(user.uid).then(setPays).catch(() => {}); };
   useEffect(load, [user?.uid]);
   if (!user) return <p className="p-6">Please sign in.</p>;
   const bal = balanceOf(tips, pays);

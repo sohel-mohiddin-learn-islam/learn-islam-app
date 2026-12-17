@@ -36,7 +36,7 @@ export default function School() {
         <div className="space-y-2"><input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Class name (e.g. Tajweed for beginners)" className={inputCls} /><textarea value={f.desc} onChange={(e) => setF({ ...f, desc: e.target.value })} rows={3} placeholder="What will students learn? Language?" className={inputCls} />
           <input value={f.schedule} onChange={(e) => setF({ ...f, schedule: e.target.value })} placeholder="Timing (e.g. Mon, Wed, Fri 7 PM)" className={inputCls} />
           <input value={f.fee} inputMode="numeric" onChange={(e) => setF({ ...f, fee: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder="Admission fee in ₹ (leave empty for FREE)" className={inputCls} />
-          <p className="text-xs text-white/50">{parseInt(f.fee) > 0 ? `Students pay ₹${Math.min(5000, parseInt(f.fee))} once to join. You get 100%.` : "Free for every student."}</p>
+          <p className="text-xs text-white/50">{parseInt(f.fee) > 0 ? `Students pay ₹${Math.min(5000, parseInt(f.fee))} once to join. You get your share (set by the admin).` : "Free for every student."}</p>
           {msg && <p className="text-sm text-amber-300">{msg}</p>}
           <div className="flex gap-2"><Btn disabled={busy} onClick={create} className="flex-1">{busy ? "Creating…" : "Create class"}</Btn><button onClick={() => setAdd(false)} className="px-4 rounded-2xl bg-white/10">Cancel</button></div></div></Card>}</div>}
       <p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-3 px-1">All classes</p>

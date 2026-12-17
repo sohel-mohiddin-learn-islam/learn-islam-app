@@ -12,7 +12,7 @@ import { getAllPayouts, setPayoutStatus, type Payout } from "@/lib/tips";
 import { answerQuestion, openQuestions, type Question } from "@/lib/scholar";
 import { closeCampaign, createCampaign, donationsFor, getCampaigns, recalcRaised, type Campaign, type Donation } from "@/lib/community";
 import { clearErrors, getErrors, type AppError } from "@/lib/errors";
-import { addScholar, approveEvent, deleteEvent, getScholars, pendingEvents, removeScholar, type EventItem, type Scholar } from "@/lib/events";
+import { addScholar, approveEvent, deleteEvent, getScholars, pendingEvents, removeScholar, setScholarShare, type EventItem, type Scholar } from "@/lib/events";
 import AdminEdu, { BookReports, PkPayments } from "./AdminEdu";
 import VerifiedBadge, { markVerified } from "@/components/VerifiedBadge";
 
@@ -206,7 +206,7 @@ export default function Admin() {
       {tab === "people" && (<>
       <h2 className="font-bold mt-4 mb-2">Scholars ({scholars.length})</h2>
       <p className="text-xs text-muted-foreground mb-1">To add one, search the person's name at the top and tap “🎓 Scholar”.</p>
-      {scholars.map((s) => <div key={s.uid} className="flex items-center gap-2 py-1.5 border-b border-border text-sm"><span className="flex-1 truncate">{s.name} · {s.bio}</span><button onClick={async () => { await removeScholar(s.uid).catch(() => {}); loadSch(); }} className="text-xs underline">remove</button></div>)}
+      {scholars.map((s) => <div key={s.uid} className="flex items-center gap-2 py-1.5 border-b border-border text-sm"><span className="flex-1 truncate">{s.name} · {s.bio}</span><button onClick={async () => { const v = prompt(`Share for ${s.name} in % (0-100). Now: ${s.share ?? 100}%`, String(s.share ?? 100)); if (v === null) return; const n = parseInt(v); if (isNaN(n) || n < 0 || n > 100) return setMsg("Enter a number from 0 to 100."); try { await setScholarShare(s.uid, n); setMsg(`${s.name} now gets ${n}%`); loadSch(); } catch { setMsg("Could not save the share."); } }} className="text-xs rounded-full bg-amber-500/20 px-2 py-1 font-semibold">{s.share ?? 100}%</button><button onClick={async () => { await removeScholar(s.uid).catch(() => {}); loadSch(); }} className="text-xs underline">remove</button></div>)}
 
       </>)}
       {tab === "over" && (<>
