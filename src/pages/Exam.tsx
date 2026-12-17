@@ -3,10 +3,10 @@ import { Link, useLocation, useRoute } from "wouter";
 import Shell, { Btn, Card, inputCls } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { deleteExam, examResults, getQuestions, isText, type Question, getAttempt, getExam, getResult, loadForEdit, saveQuestions, setExamStatus, startAttempt, type Attempt, type Exam as E, type Result } from "@/lib/exams";
-import { classStudents, getStudent, schoolId, type Student } from "@/lib/school";
+import { classStudents, getStudent, schoolId, teacherClasses, type SClass, type Student } from "@/lib/school";
 import { ADMIN_EMAIL } from "@/lib/ads";
 import { pushTo } from "@/lib/notifications";
-import { setResultsLive, TEXT_MARKS } from "@/lib/exams";
+import { setResultsLive, setExamClass, TEXT_MARKS } from "@/lib/exams";
 import ExamGrade from "@/components/ExamGrade";
 
 type Item = { id?: string; q: string; o: string[]; a: number; kind: "mcq" | "text"; marks: number; model?: string };
@@ -19,12 +19,12 @@ export default function Exam() {
   const { user } = useAuth();
   const [, go] = useLocation();
   const [e, setE] = useState<E | null | undefined>(undefined), [att, setAtt] = useState<Attempt | null>(null), [res, setRes] = useState<Result | null>(null), [ok, setOk] = useState(true), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
-  const [items, setItems] = useState<Item[]>([]), [oldIds, setOldIds] = useState<string[]>([]), [results, setResults] = useState<Result[]>([]), [stu, setStu] = useState<Student[]>([]), [tab, setTab] = useState<"paper" | "results">("paper"), [myQs, setMyQs] = useState<Question[]>([]);
+  const [items, setItems] = useState<Item[]>([]), [oldIds, setOldIds] = useState<string[]>([]), [results, setResults] = useState<Result[]>([]), [stu, setStu] = useState<Student[]>([]), [tab, setTab] = useState<"paper" | "results">("paper"), [myQs, setMyQs] = useState<Question[]>([]), [myClasses, setMyClasses] = useState<SClass[]>([]);
   const teacher = !!user && (e?.teacherId === user.uid || user.email === ADMIN_EMAIL);
   const [call, setCall] = useState("");
   const load = async () => {
     const ex = await getExam(id); setE(ex); if (!ex || !user) return;
-    if (ex.teacherId === user.uid || user.email === ADMIN_EMAIL) { loadForEdit(id).then((l) => { setItems(l.map((x) => ({ id: x.q.id, q: x.q.q, o: x.q.o, a: x.a, kind: x.q.kind === "text" ? "text" : "mcq", marks: x.q.marks || 1, model: x.m }) as Item)); setOldIds(l.map((x) => x.q.id)); }).catch(() => {}); examResults(id).then(setResults).catch(() => {}); if (ex.classId) classStudents(ex.classId).then(setStu).catch(() => {}); }
+    if (ex.teacherId === user.uid || user.email === ADMIN_EMAIL) { loadForEdit(id).then((l) => { setItems(l.map((x) => ({ id: x.q.id, q: x.q.q, o: x.q.o, a: x.a, kind: x.q.kind === "text" ? "text" : "mcq", marks: x.q.marks || 1, model: x.m }) as Item)); setOldIds(l.map((x) => x.q.id)); }).catch(() => {}); examResults(id).then(setResults).catch(() => {}); teacherClasses(ex.teacherId === user.uid ? user.uid : ex.teacherId).then(setMyClasses).catch(() => {}); if (ex.classId) classStudents(ex.classId).then(setStu).catch(() => {}); }
     else { getAttempt(id, user.uid).then(setAtt); getResult(id, user.uid).then((r) => { setRes(r); if (r && ex.resultsLive) getQuestions(id).then(setMyQs).catch(() => {}); }); if (ex.classId) getStudent(ex.classId, user.uid).then((s) => setOk(!!s)); }
   };
   useEffect(() => { load().catch(() => setE(null)); }, [id, user?.uid]);
@@ -88,6 +88,12 @@ export default function Exam() {
             <Btn disabled={busy || !ok || !open} onClick={start} className="w-full mt-3" style={{ background: "linear-gradient(90deg,#f59e0b,#f97316)" }}>{busy ? "Starting…" : "Start exam"}</Btn></Card>}
       </>}
 
+      {teacher && <Card>
+        <p className="font-semibold text-sm">Who can write this exam?</p>
+        <select value={e.classId || ""} disabled={busy} onChange={async (x) => { setBusy(true); setMsg(""); try { await setExamClass(id, x.target.value || null); await load(); setMsg(x.target.value ? "Saved. Only that class's students can write it now." : "Saved. Everyone can write this exam now."); } catch { setMsg("Could not change. Publish the latest Firestore rules."); } setBusy(false); }} className={inputCls + " mt-2"}>
+          <option value="">🌍 Open to everyone (not linked to a class)</option>{myClasses.map((c) => <option key={c.id} value={c.id}>🔒 Only students of: {c.title}</option>)}</select>
+        <p className={`text-xs mt-1.5 ${e.classId ? "text-emerald-300" : "text-amber-300"}`}>{e.classId ? "Only students who joined (and paid for) this class can start the exam." : "Anyone can write this exam, even people who did not join your class. Choose your class above to lock it."}</p>
+      </Card>}
       {teacher && <>
         <div className="flex gap-2 mb-3">{(["paper", "results"] as const).map((t) => <button key={t} onClick={() => setTab(t)} className={`flex-1 rounded-full py-2 text-sm ${tab === t ? "bg-white text-black font-semibold" : "bg-white/10"}`}>{t === "paper" ? `Question paper (${items.length})` : `Results (${results.length})`}</button>)}</div>
         {msg && <p className="rounded-xl bg-white/10 text-sm px-3 py-2 mb-3">{msg}</p>}

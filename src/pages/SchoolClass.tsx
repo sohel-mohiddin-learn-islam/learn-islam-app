@@ -110,7 +110,7 @@ export default function SchoolClass() {
         {!teacher && !me && <p className="text-sm text-white/60">Class exams can be written only by students who have joined{c.fee > 0 ? " and paid for" : ""} this class. Your digital ID card is linked to every paper.</p>}
         {(teacher || me) && exs.length === 0 && <p className="text-sm text-white/60">No exams yet.</p>}
         {(teacher || me) && exs.map((x) => <Link key={x.id} href={`/exam/${x.id}`} className="flex items-center gap-2 py-2 border-b border-white/5 last:border-0 text-sm"><span className="text-xl">📝</span><span className="flex-1 min-w-0"><span className="block font-semibold truncate">{x.title}</span><span className="block text-xs text-white/50">{new Date(x.startAt).toLocaleString()} · {x.mins} min · {x.totalMarks || x.qCount} marks</span></span><span className={`text-xs rounded-full px-2 py-0.5 ${x.startAt <= now && now <= x.endAt ? "bg-emerald-400 text-black font-bold" : "bg-white/10"}`}>{x.startAt <= now && now <= x.endAt ? "Open" : now < x.startAt ? "Soon" : "Closed"}</span></Link>)}
-        {teacher && <Link href="/exams" className="block text-center text-sm underline mt-2">+ Create an exam for this class</Link>}
+        {teacher && <Link href={`/exams?class=${c.id}`} className="block text-center text-sm underline mt-2">+ Create an exam for this class</Link>}
       </Card>
       {payOpen && <PaySheet target={{ kind: "class", id: c.id, title: c.title }} onClose={() => setPayOpen(false)} onStarted={setMsg} />}
     </Shell>

@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, updateDoc, where, increment } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, updateDoc, where, increment } from "firebase/firestore";
 import { db } from "./firebase";
 import { authedPost } from "./ads";
 
@@ -18,6 +18,8 @@ export const teacherExams = async (uid: string) => (mapD(await getDocs(query(col
 export async function getExam(id: string): Promise<Exam | null> { const d = await getDoc(doc(db, "exams", id)); return d.exists() ? ({ id: d.id, ...d.data() } as Exam) : null; }
 export const createExam = (e: Omit<Exam, "id" | "createdAt" | "qCount" | "status">) => { const data: any = { ...e, status: "draft", qCount: 0, createdAt: Date.now() }; Object.keys(data).forEach((k) => data[k] === undefined && delete data[k]); return addDoc(collection(db, "exams"), data); };
 export const classExams = async (cid: string) => (mapD(await getDocs(query(collection(db, "exams"), where("classId", "==", cid), where("status", "==", "published"), limit(50)))) as Exam[]).sort((a, b) => b.startAt - a.startAt);
+/** Link an exam to a class (only that class's enrolled students can write it) or open it to everyone. */
+export const setExamClass = (id: string, classId: string | null) => updateDoc(doc(db, "exams", id), { classId: classId ? classId : deleteField() });
 export const deleteExam = (id: string) => deleteDoc(doc(db, "exams", id));
 export const setExamStatus = (id: string, status: "draft" | "published") => updateDoc(doc(db, "exams", id), { status });
 
