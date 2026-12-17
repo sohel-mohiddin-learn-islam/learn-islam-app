@@ -9,10 +9,5 @@
         "google.com"
       ]
     }
-  },
-  "server": {
-    "url": "https://sohel-mohiddin-learn-islam.github.io/learn-islam-app/",
-    "errorPath": "offline.html",
-    "androidScheme": "https"
   }
 }
