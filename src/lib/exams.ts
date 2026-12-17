@@ -10,13 +10,14 @@ export const TEXT_MARKS = [1, 3, 10] as const;
 export const maxChars = (marks: number) => (marks >= 10 ? 4000 : marks >= 3 ? 1500 : 400);
 export const isText = (q: { kind?: string }) => q.kind === "text";
 export type Attempt = { uid: string; name: string; startedAt: number; violations: number; exited?: boolean };
-export type Result = { id: string; uid: string; name: string; score: number; total: number; percent: number; passed: boolean; submittedAt: number; violations: number; exited?: boolean; auto?: boolean; late?: boolean; mcqScore?: number; written?: Record<string, string>; grades?: Record<string, number>; pending?: boolean; comment?: string; paste?: number; bulk?: number };
+export type Result = { id: string; uid: string; name: string; score: number; total: number; percent: number; passed: boolean; submittedAt: number; violations: number; exited?: boolean; auto?: boolean; late?: boolean; mcqScore?: number; written?: Record<string, string>; grades?: Record<string, number>; pending?: boolean; comment?: string; paste?: number; bulk?: number; mcqAns?: Record<string, number>; mcqRight?: Record<string, number> };
 
 const mapD = (s: any) => s.docs.map((d: any) => ({ id: d.id, ...d.data() }));
 export const listExams = async () => (mapD(await getDocs(query(collection(db, "exams"), where("status", "==", "published"), limit(100)))) as Exam[]).sort((a, b) => b.startAt - a.startAt);
 export const teacherExams = async (uid: string) => (mapD(await getDocs(query(collection(db, "exams"), where("teacherId", "==", uid), limit(100)))) as Exam[]).sort((a, b) => b.createdAt - a.createdAt);
 export async function getExam(id: string): Promise<Exam | null> { const d = await getDoc(doc(db, "exams", id)); return d.exists() ? ({ id: d.id, ...d.data() } as Exam) : null; }
 export const createExam = (e: Omit<Exam, "id" | "createdAt" | "qCount" | "status">) => { const data: any = { ...e, status: "draft", qCount: 0, createdAt: Date.now() }; Object.keys(data).forEach((k) => data[k] === undefined && delete data[k]); return addDoc(collection(db, "exams"), data); };
+export const classExams = async (cid: string) => (mapD(await getDocs(query(collection(db, "exams"), where("classId", "==", cid), where("status", "==", "published"), limit(50)))) as Exam[]).sort((a, b) => b.startAt - a.startAt);
 export const deleteExam = (id: string) => deleteDoc(doc(db, "exams", id));
 export const setExamStatus = (id: string, status: "draft" | "published") => updateDoc(doc(db, "exams", id), { status });
 
@@ -56,9 +57,10 @@ export const submitExam = (id: string, answers: Record<string, number>, flags: {
 export const submitExam2 = (id: string, mcq: Record<string, number>, text: Record<string, string>, flags: { exited?: boolean; auto?: boolean; paste?: number; bulk?: number }) => authedPost("/exam/submit2", { examId: id, mcq, text, ...flags }) as Promise<{ ok: boolean; already?: boolean }>;
 /** The scholar marks the typed answers. Marks per question are limited to that question's marks. */
 export async function gradeResult(examId: string, r: Result, qs: Question[], grades: Record<string, number>, comment: string, total: number, passPct: number) {
-  const clean: Record<string, number> = {}; let w = 0;
-  qs.filter(isText).forEach((q) => { const g = Math.min(q.marks || 1, Math.max(0, Math.round((grades[q.id] || 0) * 2) / 2)); clean[q.id] = g; w += g; });
-  const score = (r.mcqScore || 0) + w, percent = total ? Math.round((score / total) * 100) : 0;
+  // every question is marked by the scholar (MCQs start from the automatic mark). Old results without per-question MCQ data keep the automatic MCQ score.
+  const clean: Record<string, number> = {}; let w = 0; const detail = !!r.mcqRight;
+  qs.filter((q) => isText(q) || detail).forEach((q) => { const g = Math.min(q.marks || 1, Math.max(0, Math.round((grades[q.id] || 0) * 2) / 2)); clean[q.id] = g; w += g; });
+  const score = (detail ? 0 : r.mcqScore || 0) + w, percent = total ? Math.round((score / total) * 100) : 0;
   await updateDoc(doc(db, "exams", examId, "results", r.uid), { grades: clean, comment: comment.trim().slice(0, 500), score, percent, passed: percent >= passPct, pending: false, gradedAt: Date.now() });
 }
 export async function getResult(id: string, uid: string): Promise<Result | null> { try { const d = await getDoc(doc(db, "exams", id, "results", uid)); return d.exists() ? ({ id: d.id, ...d.data() } as Result) : null; } catch { return null; } }

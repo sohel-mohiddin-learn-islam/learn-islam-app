@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { deleteEvent } from "@/lib/events";
 import { schoolId, callStudents, classSessions, classStudents, createSession, deleteClass, getClass, getStudent, joinFreeClass, leaveClass, myAttendance, setClassActive, type Attend, type SClass, type Student } from "@/lib/school";
 import PaySheet from "@/components/PaySheet";
+import { classExams, type Exam } from "@/lib/exams";
 import { checkPendingTicket, getPendingTicket } from "@/lib/tickets";
 import type { EventItem } from "@/lib/events";
 
@@ -15,13 +16,14 @@ export default function SchoolClass() {
   const cid = p?.cid || "";
   const { user } = useAuth();
   const [, go] = useLocation();
-  const [c, setC] = useState<SClass | null | undefined>(undefined), [me, setMe] = useState<Student | null>(null), [sess, setSess] = useState<EventItem[]>([]), [stu, setStu] = useState<Student[]>([]), [att, setAtt] = useState<Attend[]>([]);
+  const [c, setC] = useState<SClass | null | undefined>(undefined), [me, setMe] = useState<Student | null>(null), [sess, setSess] = useState<EventItem[]>([]), [stu, setStu] = useState<Student[]>([]), [att, setAtt] = useState<Attend[]>([]), [exs, setExs] = useState<Exam[]>([]);
   const [msg, setMsg] = useState(""), [busy, setBusy] = useState(false), [f, setF] = useState({ title: "", date: "", time: "", mins: "60" }), [call, setCall] = useState<{ id: string; done: number; total: number } | null>(null), [payOpen, setPayOpen] = useState(false);
   const stopRef = useRef(false);
   const teacher = !!user && c?.teacherId === user.uid;
   const load = async () => {
     const co = await getClass(cid); setC(co); if (!co) return;
     classSessions(cid).then(setSess).catch(() => {});
+    classExams(cid).then(setExs).catch(() => {});
     if (user) {
       getStudent(cid, user.uid).then(setMe);
       if (co.teacherId === user.uid) classStudents(cid).then(setStu).catch(() => {}); else myAttendance(cid, user.uid).then(setAtt).catch(() => {});
@@ -103,6 +105,13 @@ export default function SchoolClass() {
 
       {teacher && <><p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-3 px-1">Students ({stu.length})</p>
         <Card>{stu.length === 0 && <p className="text-sm text-white/60">No students yet.</p>}{stu.map((s) => <div key={s.id} className="flex items-center gap-2 py-1.5 text-sm"><span className="flex-1 truncate">{s.name} <span className="ml-1 font-mono text-[11px] font-bold text-sky-300">{schoolId(s.uid)}</span></span><span className="text-xs text-white/40">{s.paid ? "paid" : "free"}</span><button onClick={async () => { if (confirm(`Remove ${s.name}?`)) { await leaveClass(cid, s.uid).catch(() => {}); load(); } }} className="text-xs text-white/40 underline">Remove</button></div>)}</Card></>}
+      <p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-3 px-1">📝 Class exams</p>
+      <Card>
+        {!teacher && !me && <p className="text-sm text-white/60">Class exams can be written only by students who have joined{c.fee > 0 ? " and paid for" : ""} this class. Your digital ID card is linked to every paper.</p>}
+        {(teacher || me) && exs.length === 0 && <p className="text-sm text-white/60">No exams yet.</p>}
+        {(teacher || me) && exs.map((x) => <Link key={x.id} href={`/exam/${x.id}`} className="flex items-center gap-2 py-2 border-b border-white/5 last:border-0 text-sm"><span className="text-xl">📝</span><span className="flex-1 min-w-0"><span className="block font-semibold truncate">{x.title}</span><span className="block text-xs text-white/50">{new Date(x.startAt).toLocaleString()} · {x.mins} min · {x.totalMarks || x.qCount} marks</span></span><span className={`text-xs rounded-full px-2 py-0.5 ${x.startAt <= now && now <= x.endAt ? "bg-emerald-400 text-black font-bold" : "bg-white/10"}`}>{x.startAt <= now && now <= x.endAt ? "Open" : now < x.startAt ? "Soon" : "Closed"}</span></Link>)}
+        {teacher && <Link href="/exams" className="block text-center text-sm underline mt-2">+ Create an exam for this class</Link>}
+      </Card>
       {payOpen && <PaySheet target={{ kind: "class", id: c.id, title: c.title }} onClose={() => setPayOpen(false)} onStarted={setMsg} />}
     </Shell>
   );

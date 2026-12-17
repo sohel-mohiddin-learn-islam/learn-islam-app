@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useBackClose } from "@/lib/backButton";
 import { addViolation, getAttempt, getExam, getQuestions, isText, markExited, maxChars, shuffleFor, submitExam2, type Attempt, type Exam, type Question } from "@/lib/exams";
 import ArabicKeyboard from "@/components/ArabicKeyboard";
+import { schoolId } from "@/lib/school";
 
 const ScreenSecure = registerPlugin<{ enable(): Promise<void>; disable(): Promise<void> }>("ScreenSecure");
 const MAX_LEAVES = 3;
@@ -103,7 +104,7 @@ export default function ExamTake() {
     <div className={box} onContextMenu={(e) => e.preventDefault()} style={{ WebkitUserSelect: "none", userSelect: "none", WebkitTouchCallout: "none" } as any}>
       <div className="sticky top-0 z-10 bg-[#0b1220]/95 backdrop-blur border-b border-white/10 px-4 py-3 flex items-center gap-3">
         <button onClick={() => setAsk(true)} className="rounded-full bg-red-500/90 text-white text-sm font-bold px-4 py-1.5">✕ Exit</button>
-        <p className="flex-1 text-center text-sm font-semibold truncate">{exam?.title}</p>
+        <div className="flex-1 min-w-0 text-center"><p className="text-sm font-semibold truncate">{exam?.title}</p><p className="text-[10px] font-mono text-emerald-300/80 truncate">🎓 {user.displayName || "Student"} · {schoolId(user.uid)}</p></div>
         <p className={`font-mono font-bold text-lg ${left < 60000 ? "text-red-400 animate-pulse" : "text-emerald-300"}`}>{pad(mm)}:{pad(ss)}</p>
       </div>
       <div className="h-1.5 bg-white/10"><div className="h-full bg-emerald-400 transition-all" style={{ width: `${qs.length ? (answered / qs.length) * 100 : 0}%` }} /></div>
