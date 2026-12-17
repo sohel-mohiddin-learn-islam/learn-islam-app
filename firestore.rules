@@ -567,7 +567,10 @@ service cloud.firestore {
       match /results/{rid} {
         // students see their own result only after the scholar makes results live
         allow read: if signedIn() && ((rid == request.auth.uid && get(/databases/$(database)/documents/exams/$(xid)).data.get('resultsLive', false) == true) || isAdmin() || get(/databases/$(database)/documents/exams/$(xid)).data.teacherId == request.auth.uid);
-        allow write: if false;
+        allow create, delete: if false;
+        // the scholar marks the typed answers; everything else in a result is written by the server only
+        allow update: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/exams/$(xid)).data.teacherId == request.auth.uid)
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['grades', 'comment', 'score', 'percent', 'passed', 'pending', 'gradedAt']);
       }
     }
 

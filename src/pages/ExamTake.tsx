@@ -4,7 +4,8 @@ import { App as CapApp } from "@capacitor/app";
 import { registerPlugin } from "@capacitor/core";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBackClose } from "@/lib/backButton";
-import { addViolation, getAttempt, getExam, getQuestions, markExited, shuffleFor, submitExam, type Attempt, type Exam, type Question } from "@/lib/exams";
+import { addViolation, getAttempt, getExam, getQuestions, isText, markExited, maxChars, shuffleFor, submitExam2, type Attempt, type Exam, type Question } from "@/lib/exams";
+import ArabicKeyboard from "@/components/ArabicKeyboard";
 
 const ScreenSecure = registerPlugin<{ enable(): Promise<void>; disable(): Promise<void> }>("ScreenSecure");
 const MAX_LEAVES = 3;
@@ -19,6 +20,9 @@ export default function ExamTake() {
   const [exam, setExam] = useState<Exam | null>(null), [att, setAtt] = useState<Attempt | null>(null), [qs, setQs] = useState<(Question & { map: number[] })[]>([]);
   const [ans, setAns] = useState<Record<string, number>>({}), [i, setI] = useState(0), [left, setLeft] = useState(0), [ask, setAsk] = useState(false), [warn, setWarn] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const [res, setRes] = useState<{ ok: boolean } | null>(null);
+  const [txt, setTxt] = useState<Record<string, string>>({}), [kb, setKb] = useState<"abc" | "ar">("abc");
+  const txtRef = useRef<Record<string, string>>({}), pasteN = useRef(0), bulkN = useRef(0), taRef = useRef<HTMLTextAreaElement>(null), key2 = `liext_${id}_t`;
+  txtRef.current = txt;
   const [leaves, setLeaves] = useState(0);
   const offset = useRef(0), done = useRef(false), key = `liex_${id}`, ansRef = useRef<Record<string, number>>({});
   ansRef.current = ans;
@@ -33,9 +37,12 @@ export default function ExamTake() {
       setExam(e); setAtt(a); setLeaves(a.violations || 0);
       offset.current = 0;
       try { setAns(JSON.parse(localStorage.getItem(key) || "{}")); } catch { /* */ }
+      try { const t = JSON.parse(localStorage.getItem(key2) || "{}"); setTxt(t.txt || {}); pasteN.current = t.p || 0; bulkN.current = t.b || 0; } catch { /* */ }
       const list = await getQuestions(id);
-      setQs(shuffleFor(list, user.uid + id).map((q) => { const map = shuffleFor(q.o.map((_, k) => k), user.uid + q.id); return { ...q, o: map.map((k) => q.o[k]), map }; }));
-      if (a.exited) finish(true, false, JSON.parse(localStorage.getItem(key) || "{}"));
+      // multiple choice first, then the typed questions; each group is mixed differently for every student
+      const mix = (arr: Question[]) => shuffleFor(arr, user.uid + id).map((q) => { const map = shuffleFor(q.o.map((_, k) => k), user.uid + q.id); return { ...q, o: map.map((k) => q.o[k]), map }; });
+      setQs([...mix(list.filter((x) => !isText(x))), ...mix(list.filter(isText))]);
+      if (a.exited) { try { txtRef.current = JSON.parse(localStorage.getItem(key2) || "{}").txt || {}; } catch { /* */ } finish(true, false, JSON.parse(localStorage.getItem(key) || "{}")); }
     })().catch(() => setErr("Could not open the exam. Check your internet."));
     try { (window as any).LiExam?.pin(true); } catch { /* */ }
     ScreenSecure.enable().catch(() => {});
@@ -61,15 +68,24 @@ export default function ExamTake() {
   }, [user?.uid, id]);
 
   const choose = (q: Question & { map: number[] }, shown: number) => { const next = { ...ans, [q.id]: q.map[shown] }; setAns(next); try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* */ } };
+  const saveTxt = (t: Record<string, string>) => { try { localStorage.setItem(key2, JSON.stringify({ txt: t, p: pasteN.current, b: bulkN.current })); } catch { /* */ } };
+  const typed = (q: Question, v: string) => {
+    const old = txtRef.current[q.id] || "", cap = maxChars(q.marks || 1); v = v.slice(0, cap);
+    if (v.length - old.length > 20) bulkN.current++; // a big sudden insertion (paste, suggestion chip, voice)
+    const next = { ...txtRef.current, [q.id]: v }; setTxt(next); saveTxt(next);
+  };
+  const kbInsert = (q: Question, c: string) => { const el = taRef.current, cur = txtRef.current[q.id] || "", a = el?.selectionStart ?? cur.length, b = el?.selectionEnd ?? cur.length; const v = (cur.slice(0, a) + c + cur.slice(b)).slice(0, maxChars(q.marks || 1)); const next = { ...txtRef.current, [q.id]: v }; setTxt(next); saveTxt(next); setTimeout(() => { try { el?.setSelectionRange(a + c.length, a + c.length); } catch { /* */ } }, 0); };
+  const kbBack = (q: Question) => { const el = taRef.current, cur = txtRef.current[q.id] || "", a = el?.selectionStart ?? cur.length, b = el?.selectionEnd ?? cur.length; const from = a === b ? Math.max(0, a - 1) : a; const next = { ...txtRef.current, [q.id]: cur.slice(0, from) + cur.slice(b) }; setTxt(next); saveTxt(next); setTimeout(() => { try { el?.setSelectionRange(from, from); } catch { /* */ } }, 0); };
   const finish = async (exited: boolean, auto: boolean, given?: Record<string, number>) => {
     if (done.current) return; done.current = true; setBusy(true); setErr(""); setAsk(false);
-    try { if (exited && user) await markExited(id, user.uid); const r = await submitExam(id, given || ansRef.current, { exited, auto }); setRes(r); try { localStorage.removeItem(key); } catch { /* */ } try { (window as any).LiExam?.pin(false); } catch { /* */ } }
+    try { if (exited && user) await markExited(id, user.uid); const r = await submitExam2(id, given || ansRef.current, txtRef.current, { exited, auto, paste: pasteN.current, bulk: bulkN.current }); setRes(r); try { localStorage.removeItem(key); localStorage.removeItem(key2); } catch { /* */ } try { (window as any).LiExam?.pin(false); } catch { /* */ } }
     catch (x: any) { done.current = false; setErr(x?.message || "Could not send your answers. Check the internet and press Try again."); }
     setBusy(false);
   };
 
   const q = qs[i];
-  const answered = useMemo(() => qs.filter((x) => ans[x.id] !== undefined).length, [qs, ans]);
+  const done_ = (x: Question) => (isText(x) ? (txt[x.id] || "").trim().length > 0 : ans[x.id] !== undefined);
+  const answered = useMemo(() => qs.filter(done_).length, [qs, ans, txt]);
   const mm = Math.max(0, Math.floor(left / 60000)), ss = Math.max(0, Math.floor((left % 60000) / 1000));
   const box = "fixed inset-0 z-[100] bg-[#0b1220] text-white overflow-y-auto select-none";
   if (!user) return null;
@@ -97,15 +113,23 @@ export default function ExamTake() {
       {!q && !err && <p className="text-center text-white/60 mt-20">Loading your paper…</p>}
       {q && <div className="p-4 max-w-xl mx-auto">
         <p className="text-xs text-white/50 mb-2">Question {i + 1} of {qs.length} · {answered} answered{leaves > 0 ? ` · warnings ${leaves}/${MAX_LEAVES}` : ""}</p>
-        <p className="text-lg font-semibold leading-snug whitespace-pre-wrap">{q.q}</p>
-        <div className="mt-4 space-y-2">{q.o.map((o, k) => { const on = ans[q.id] === q.map[k]; return (
+        <p className="text-lg font-semibold leading-snug whitespace-pre-wrap">{isText(q) && <span className="inline-block mr-2 align-middle rounded-full bg-amber-400 text-black text-xs font-bold px-2 py-0.5">{q.marks || 1} mark{(q.marks || 1) > 1 ? "s" : ""}</span>}{q.q}</p>
+        {isText(q) ? <div className="mt-4">
+          <div className="flex gap-2 mb-2"><button onClick={() => setKb("abc")} className={`rounded-full px-3 py-1.5 text-sm ${kb === "abc" ? "bg-white text-black font-semibold" : "bg-white/10"}`}>⌨️ Normal</button><button onClick={() => setKb("ar")} className={`rounded-full px-3 py-1.5 text-sm ${kb === "ar" ? "bg-white text-black font-semibold" : "bg-white/10"}`}>ع Arabic</button><span className="ml-auto text-xs text-white/45 self-center">{(txt[q.id] || "").length}/{maxChars(q.marks || 1)}</span></div>
+          <textarea key={q.id + kb} ref={taRef} value={txt[q.id] || ""} onChange={(e) => typed(q, e.target.value)} rows={(q.marks || 1) >= 10 ? 12 : (q.marks || 1) >= 3 ? 7 : 3}
+            dir={kb === "ar" ? "rtl" : "auto"} inputMode={kb === "ar" ? "none" : "text"} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} data-gramm="false"
+            onPaste={(e) => { e.preventDefault(); pasteN.current++; saveTxt(txtRef.current); setWarn("Pasting is not allowed in this exam. Please type your answer."); }} onCopy={(e) => e.preventDefault()} onCut={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pasteN.current++; }}
+            placeholder={kb === "ar" ? "اكتب إجابتك هنا" : "Type your answer here"} className="w-full rounded-2xl bg-white/10 border border-white/15 px-4 py-3 outline-none text-base leading-relaxed select-text" style={{ userSelect: "text", WebkitUserSelect: "text" } as any} />
+          <div className={kb === "ar" ? "h-72" : ""} />
+        </div> : <div className="mt-4 space-y-2">{q.o.map((o, k) => { const on = ans[q.id] === q.map[k]; return (
           <button key={k} onClick={() => choose(q, k)} className={`w-full text-left rounded-2xl border px-4 py-3.5 flex gap-3 items-start ${on ? "border-emerald-400 bg-emerald-400/15" : "border-white/15 bg-white/5"}`}>
-            <span className={`mt-0.5 w-6 h-6 rounded-full border flex items-center justify-center text-xs font-bold shrink-0 ${on ? "bg-emerald-400 text-black border-emerald-400" : "border-white/30"}`}>{String.fromCharCode(65 + k)}</span><span>{o}</span></button>); })}</div>
+            <span className={`mt-0.5 w-6 h-6 rounded-full border flex items-center justify-center text-xs font-bold shrink-0 ${on ? "bg-emerald-400 text-black border-emerald-400" : "border-white/30"}`}>{String.fromCharCode(65 + k)}</span><span>{o}</span></button>); })}</div>}
         <div className="flex gap-2 mt-5"><button disabled={i === 0} onClick={() => setI(i - 1)} className="flex-1 rounded-2xl bg-white/10 py-3 font-semibold disabled:opacity-30">← Previous</button>
           {i < qs.length - 1 ? <button onClick={() => setI(i + 1)} className="flex-1 rounded-2xl bg-white text-black py-3 font-bold">Next →</button> : <button disabled={busy} onClick={() => { if (answered < qs.length && !confirm(`${qs.length - answered} question(s) are not answered. Submit anyway?`)) return; finish(false, false); }} className="flex-1 rounded-2xl py-3 font-bold text-black" style={{ background: "linear-gradient(90deg,#34d399,#a3e635)" }}>{busy ? "Sending…" : "Submit exam"}</button>}</div>
-        <div className="mt-6 grid grid-cols-8 gap-1.5">{qs.map((x, n) => <button key={x.id} onClick={() => setI(n)} className={`aspect-square rounded-lg text-xs font-bold ${n === i ? "ring-2 ring-white" : ""} ${ans[x.id] !== undefined ? "bg-emerald-400 text-black" : "bg-white/10"}`}>{n + 1}</button>)}</div>
+        <div className="mt-6 grid grid-cols-8 gap-1.5">{qs.map((x, n) => <button key={x.id} onClick={() => setI(n)} className={`aspect-square rounded-lg text-xs font-bold ${n === i ? "ring-2 ring-white" : ""} ${done_(x) ? "bg-emerald-400 text-black" : "bg-white/10"}`}>{n + 1}</button>)}</div>
       </div>}
 
+      {q && isText(q) && kb === "ar" && <ArabicKeyboard onKey={(c) => kbInsert(q, c)} onBack={() => kbBack(q)} onEnter={() => kbInsert(q, "\n")} />}
       {ask && <div className="fixed inset-0 z-[110] bg-black/80 flex items-end sm:items-center justify-center p-4">
         <div className="w-full max-w-sm rounded-3xl bg-[#1a2234] border border-white/15 p-5">
           <p className="text-xl font-bold">Leave the exam?</p>
