@@ -1,12 +1,17 @@
-import { Component, type ReactNode } from "react";
+import { Component, useEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
 import { initBackButton } from "./lib/backButton";
 import { initErrorReporting, reportError } from "./lib/errors";
+import { initOta, otaReady } from "./lib/ota";
 
 initBackButton();
 initErrorReporting();
+initOta();
+
+/** Tells the updater the app really started. If a new copy never gets here, the updater goes back to the old one. */
+function OtaReady() { useEffect(() => { const t = setTimeout(() => { otaReady(); }, 2500); return () => clearTimeout(t); }, []); return null; }
 
 class RootErrorBoundary extends Component<{ children: ReactNode }, { error: string }> {
   state = { error: "" };
@@ -48,6 +53,7 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, { error: stri
 createRoot(document.getElementById("root")!).render(
   <RootErrorBoundary>
     <App />
+    <OtaReady />
   </RootErrorBoundary>
 );
 

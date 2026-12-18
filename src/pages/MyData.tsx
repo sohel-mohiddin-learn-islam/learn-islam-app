@@ -3,6 +3,7 @@ import { Share } from "@capacitor/share";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import Shell, { Btn, Card, Hero } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
+import { BUILD, otaCheck } from "@/lib/ota";
 import { autoOn, backupNow, deleteMyData, exportMyData, lastBackup, restoreNow, setAuto } from "@/lib/backup";
 
 /** Cloud backup, a copy of your data, and account deletion. */
@@ -31,6 +32,8 @@ export default function MyData() {
       <Card><p className="font-semibold">Download my data</p><p className="text-xs text-white/55 mb-2">A copy of your profile, reels, questions, tips, donations and phone data as a text file you can save or share.</p><button disabled={!!busy} onClick={exp} className="w-full rounded-2xl bg-white/10 py-3 font-semibold">{busy === "e" ? "Preparing…" : "Export my data"}</button></Card>
       <Card className="border-red-400/40"><p className="font-semibold text-red-300">Delete my account</p><p className="text-xs text-white/55 my-2">This removes your profile, reels, stories, follows, questions and backup, and then your login. It cannot be undone. Messages you sent stay visible to the other person. Payments you made are kept for accounting, as the law requires.</p>
         <input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} placeholder="Type DELETE" className="w-full bg-white/10 rounded-xl px-3 py-2.5 outline-none mb-2" /><button disabled={!!busy} onClick={del} className="w-full rounded-2xl bg-red-500 py-3 font-bold">{busy === "d" ? "Deleting…" : "Delete my account"}</button></Card>
+      <Card><p className="font-semibold">App updates</p><p className="text-xs text-white/55 mb-2">Updates download by themselves when you are online, and start the next time you leave and open the app. Everything saved on your phone stays. App build {BUILD || "web"}.</p>
+        <Btn disabled={busy === "u"} onClick={async () => { setBusy("u"); const r = await otaCheck(true); setMsg(r === "ready" ? "A new version is downloaded. Close the app and open it again to start using it." : r === "latest" ? "You already have the latest version." : r === "web" ? "On the website you always get the latest version." : r === "busy" ? "Already checking…" : "Could not check for updates. Please check your internet and try again."); setBusy(""); }} className="w-full">{busy === "u" ? "Checking…" : "Check for updates"}</Btn></Card>
       {msg && <p className="rounded-xl bg-white/10 text-sm px-3 py-2">{msg}</p>}
     </Shell>
   );
