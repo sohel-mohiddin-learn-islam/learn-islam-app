@@ -3,6 +3,10 @@ import { Link, useParams } from "wouter";
 import Shell, { Card, Hero } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { teacherClasses, type SClass } from "@/lib/school";
+import { Stars } from "@/components/ClassReviews";
+import { avg, scholarReviews, type Review } from "@/lib/reviews";
+import { SITE } from "@/lib/certs";
+import { shareContent } from "@/lib/share";
 import { followerCount, followScholar, getScholar, hostEvents, isFollowingScholar, unfollowScholar, type EventItem, type Scholar } from "@/lib/events";
 
 const when = (t: number) => new Date(t).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -13,11 +17,13 @@ export default function ScholarProfile() {
   const [s, setS] = useState<Scholar | null | undefined>(undefined);
   const [ev, setEv] = useState<EventItem[]>([]), [cls, setCls] = useState<SClass[]>([]);
   const { user } = useAuth();
+  const [revs, setRevs] = useState<Review[]>([]), [shareMsg, setShareMsg] = useState("");
   const [fol, setFol] = useState(false), [n, setN] = useState<number | null>(null), [busy, setBusy] = useState(false);
   useEffect(() => {
     getScholar(uid).then(setS);
     hostEvents(uid).then(setEv).catch(() => setEv([]));
     teacherClasses(uid).then((l) => setCls(l.filter((c) => c.active !== false))).catch(() => {});
+    if (user) scholarReviews(uid).then(setRevs).catch(() => {});
     if (user) { isFollowingScholar(uid, user.uid).then(setFol); if (user.uid === uid) followerCount(uid).then(setN); }
   }, [uid, user?.uid]);
   const toggleFollow = async () => {
@@ -49,6 +55,9 @@ export default function ScholarProfile() {
           </div>
           {s.bio && <p className="text-sm text-white/80 mt-3 whitespace-pre-wrap">{s.bio}</p>}
         </Hero>
+        {user && revs.length > 0 && <Card><div className="flex items-center gap-2"><span className="text-2xl font-bold">{avg(revs)}</span><Stars n={avg(revs)} size="text-xl" /><span className="text-xs text-white/55">{revs.length} rating{revs.length === 1 ? "" : "s"} from students</span></div>
+          {revs.filter((r) => r.text).slice(0, 3).map((r) => <div key={r.classId + r.id} className="mt-2 border-t border-white/5 pt-2 text-sm"><p><Stars n={r.stars} size="text-sm" /> <span className="text-xs text-white/50 ml-1">{r.name} · {r.classTitle}</span></p><p className="text-white/80">{r.text}</p></div>)}</Card>}
+        <button onClick={async () => { const r = await shareContent({ title: s.name, text: `${s.name} teaches on Learn Islam. See classes, sessions and ratings:`, url: `${SITE}/scholar/${s.uid}` }); setShareMsg(r === "copied" ? "Link copied." : r === "failed" ? "Could not share." : ""); }} className="w-full rounded-2xl py-3 font-semibold bg-white/10 mb-2">🔗 Share this profile{shareMsg ? ` · ${shareMsg}` : ""}</button>
         {user && user.uid !== s.uid && <button onClick={toggleFollow} disabled={busy} className={`w-full rounded-2xl py-3 font-semibold mb-2 ${fol ? "bg-white/10" : "bg-white text-black"}`}>{fol ? "🔔 Following · tap to unfollow" : "🔔 Follow for session alerts"}</button>}
         {user?.uid === s.uid && n !== null && <p className="text-sm text-white/70 mb-2">👥 {n} follower{n === 1 ? "" : "s"} get an alert when you plan a session or go live.</p>}
         <div className="grid grid-cols-2 gap-2">

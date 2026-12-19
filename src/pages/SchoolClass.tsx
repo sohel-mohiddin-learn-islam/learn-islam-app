@@ -9,6 +9,7 @@ import { classExams, type Exam } from "@/lib/exams";
 import CertViewer from "@/components/CertViewer";
 import ClassHomework from "@/components/ClassHomework";
 import ClassMaterials from "@/components/ClassMaterials";
+import ClassReviews from "@/components/ClassReviews";
 import { classCerts, issueCert, myCerts, setCertRevoked, type Cert } from "@/lib/certs";
 import { checkPendingTicket, getPendingTicket } from "@/lib/tickets";
 import type { EventItem } from "@/lib/events";
@@ -140,6 +141,7 @@ export default function SchoolClass() {
       {!teacher && me && certs.length > 0 && <Card><button onClick={() => go("/certificates")} className="w-full flex items-center gap-3 text-left"><span className="text-3xl">🎓</span><span className="flex-1"><span className="block font-bold">You have a certificate for this course</span><span className="block text-xs text-white/60">Open it to save as a picture or PDF, or share it.</span></span><span className="text-white/50">›</span></button></Card>}
       {viewCert && <CertViewer cert={viewCert} onClose={() => setViewCert(null)} />}
       {user && <ClassMaterials c={c} teacher={teacher} me={me} stu={stu} />}
+      {user && <ClassReviews c={c} teacher={teacher} me={me} user={user} />}
       {user && <ClassHomework c={c} teacher={teacher} me={me} stu={stu} uid={user.uid} />}
       <p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-3 px-1">📝 Class exams</p>
       <Card>
