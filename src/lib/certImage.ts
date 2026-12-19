@@ -53,24 +53,25 @@ export async function drawCert(c: Cert): Promise<HTMLCanvasElement> {
   ctx.fillStyle = INK; const ns = fit(ctx, c.studentName, (n) => `italic 700 ${n}px Amiri, Georgia, serif`, [130, 112, 96, 82, 70, 58], 1500); ctx.font = `italic 700 ${ns}px Amiri, Georgia, serif`; ctx.fillText(c.studentName, W / 2, 800);
   ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(W / 2 - 650, 835); ctx.lineTo(W / 2 + 650, 835); ctx.stroke();
   ctx.fillStyle = "#4b5a54"; ctx.font = "400 34px Poppins, sans-serif"; ctx.fillText("has successfully completed the course", W / 2, 905);
-  ctx.fillStyle = GREEN; ctx.font = "700 62px Poppins, sans-serif"; const cl = wrap(ctx, c.courseName, 1500, 2); cl.forEach((l, i) => ctx.fillText(l, W / 2, 990 + i * 74));
-  let y = 990 + (cl.length - 1) * 74 + 70;
+  ctx.fillStyle = GREEN; ctx.font = "700 62px Poppins, sans-serif"; let cl = wrap(ctx, c.courseName, 1500, 1);
+  let cs = 62; if (wrap(ctx, c.courseName, 1500, 3).length > 1) { cs = 52; ctx.font = "700 52px Poppins, sans-serif"; cl = wrap(ctx, c.courseName, 1500, 2); }
+  cl.forEach((l, i) => ctx.fillText(l, W / 2, 990 + i * 64));
+  const y = 990 + (cl.length - 1) * 64 + (cs > 52 ? 70 : 62);
   ctx.fillStyle = "#4b5a54"; ctx.font = "400 32px Poppins, sans-serif"; ctx.fillText(`Completed on ${fmtDate(c.completedAt)}${c.grade ? `  ·  Result: ${c.grade}` : ""}`, W / 2, y);
   // signature (left)
   const sy = 1215; ctx.fillStyle = INK; ctx.font = "italic 700 52px Amiri, Georgia, serif"; ctx.fillText(c.scholarName, 420, sy - 18);
   ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(220, sy); ctx.lineTo(620, sy); ctx.stroke();
-  ctx.fillStyle = "#4b5a54"; ctx.font = "500 26px Poppins, sans-serif"; ctx.fillText("Scholar / Instructor", 420, sy + 38); ctx.font = "400 22px Poppins, sans-serif"; ctx.fillText(c.schoolName, 420, sy + 72);
+  ctx.fillStyle = "#4b5a54"; ctx.font = "500 26px Poppins, sans-serif"; ctx.fillText("Scholar / Instructor", 420, sy + 36); ctx.font = "400 22px Poppins, sans-serif"; ctx.fillText(c.schoolName, 420, sy + 66);
   // seal (centre)
-  const sx = W / 2, sc = 1190; ctx.fillStyle = GOLD; ctx.beginPath(); for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, r = i % 2 ? 92 : 108; ctx.lineTo(sx + Math.cos(a) * r, sc + Math.sin(a) * r); } ctx.closePath(); ctx.fill();
-  ctx.fillStyle = CREAM; ctx.beginPath(); ctx.arc(sx, sc, 74, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = GREEN; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(sx, sc, 66, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = GREEN; ctx.font = "700 36px Amiri, serif"; ctx.fillText("Learn", sx, sc - 4); ctx.fillText("Islam", sx, sc + 34);
+  const sx = W / 2, sc = 1216; ctx.fillStyle = GOLD; ctx.beginPath(); for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, r = i % 2 ? 76 : 86; ctx.lineTo(sx + Math.cos(a) * r, sc + Math.sin(a) * r); } ctx.closePath(); ctx.fill();
+  ctx.fillStyle = CREAM; ctx.beginPath(); ctx.arc(sx, sc, 62, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = GREEN; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sc, 55, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = GREEN; ctx.font = "700 30px Amiri, serif"; ctx.fillText("Learn", sx, sc - 2); ctx.fillText("Islam", sx, sc + 30);
   // QR (right)
-  const q = await qrImage(certUrl(c.id));
-  if (q) { ctx.fillStyle = "#fff"; ctx.fillRect(1500, 1060, 250, 250); ctx.strokeStyle = GOLD; ctx.lineWidth = 3; ctx.strokeRect(1500, 1060, 250, 250); ctx.drawImage(q, 1508, 1068, 234, 234); }
-  ctx.fillStyle = "#4b5a54"; ctx.font = "500 24px Poppins, sans-serif"; ctx.fillText("Scan to verify", 1625, 1342 - 6);
+  const q = await qrImage(certUrl(c.id)), qx = 1530, qy = 1068, qs = 200;
+  ctx.fillStyle = "#fff"; ctx.fillRect(qx, qy, qs, qs); ctx.strokeStyle = GOLD; ctx.lineWidth = 3; ctx.strokeRect(qx, qy, qs, qs); if (q) ctx.drawImage(q, qx + 7, qy + 7, qs - 14, qs - 14);
+  ctx.fillStyle = "#4b5a54"; ctx.font = "500 22px Poppins, sans-serif"; ctx.fillText("Scan to verify", qx + qs / 2, qy + qs + 30);
   // footer
-  ctx.fillStyle = INK; ctx.font = "600 24px Poppins, sans-serif"; ctx.fillText(`Certificate No. ${c.id}   ·   Student ID ${c.studentId}`, W / 2, 1318);
-  ctx.fillStyle = "#6b7a74"; ctx.font = "400 21px Poppins, sans-serif"; ctx.fillText(`Issued digitally on ${fmtDate(c.issuedAt)}. Check that it is genuine at ${certUrl(c.id)}`, W / 2, 1352);
+  ctx.fillStyle = "#55645e"; ctx.font = "400 19px Poppins, sans-serif"; ctx.fillText(`No. ${c.id}  ·  Student ID ${c.studentId}  ·  Issued ${fmtDate(c.issuedAt)}  ·  Verify: ${certUrl(c.id)}`, W / 2, 1322);
   return cv;
 }
 
