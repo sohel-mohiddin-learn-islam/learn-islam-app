@@ -524,6 +524,31 @@ service cloud.firestore {
         allow delete: if signedIn() && (sid == request.auth.uid || isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
       }
 
+      // Materials, announcements and replays: only the teacher writes; the class's students read
+      match /materials/{mid} {
+        allow read: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid
+                      || exists(/databases/$(database)/documents/classes/$(cid)/students/$(request.auth.uid)));
+        allow write: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
+      }
+
+      // Homework and recitation: the teacher writes tasks and marks; each student writes only their own answer until it is checked
+      match /homework/{hid} {
+        allow read: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid
+                      || exists(/databases/$(database)/documents/classes/$(cid)/students/$(request.auth.uid)));
+        allow write: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
+        match /subs/{sid} {
+          allow read: if signedIn() && (sid == request.auth.uid || isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
+          allow create: if signedIn() && sid == request.auth.uid && request.resource.data.uid == request.auth.uid
+                        && exists(/databases/$(database)/documents/classes/$(cid)/students/$(request.auth.uid))
+                        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'audioUrl', 'submittedAt']);
+          allow update: if signedIn() && sid == request.auth.uid && resource.data.get('gradedAt', 0) == 0
+                        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'audioUrl', 'submittedAt']);
+          allow update: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid)
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marks', 'outOf', 'feedback', 'gradedAt']);
+          allow delete: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
+        }
+      }
+
       match /attendance/{aid} {
         allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
         // the student's own join marks them present (aid is eventId_uid)

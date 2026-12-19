@@ -139,6 +139,13 @@ export async function uploadVideo(
   return data.secure_url;
 }
 
+/** Uploads a short voice recording (homework, Quran recitation) and returns its link. */
+export async function uploadAudio(blob: Blob): Promise<string> {
+  const data = await chunkedUpload(blob, "recording.webm", "video");
+  if (!data.secure_url) throw new Error("The recording could not be uploaded.");
+  return data.secure_url;
+}
+
 /** Uploads a picture (profile photo) and returns its URL. */
 export async function uploadImage(blob: Blob): Promise<string> {
   const data = await chunkedUpload(blob, "photo.jpg", "image");
