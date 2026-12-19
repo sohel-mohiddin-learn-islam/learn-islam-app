@@ -574,6 +574,23 @@ service cloud.firestore {
       }
     }
 
+    // Course certificates: anyone with the code can verify one; only the class teacher can issue or revoke
+    match /certificates/{cid} {
+      allow get: if true;
+      allow list: if signedIn() && (resource.data.studentUid == request.auth.uid || resource.data.scholarUid == request.auth.uid || isAdmin());
+      allow create: if signedIn() && cid.matches('LIC-[A-Z0-9]{10}')
+                    && request.resource.data.scholarUid == request.auth.uid
+                    && request.resource.data.keys().hasOnly(['studentUid', 'studentName', 'studentId', 'classId', 'courseName', 'schoolName', 'scholarUid', 'scholarName', 'completedAt', 'issuedAt', 'grade', 'revoked'])
+                    && request.resource.data.studentName is string && request.resource.data.studentName.size() <= 80
+                    && request.resource.data.courseName is string && request.resource.data.courseName.size() <= 120
+                    && request.resource.data.schoolName is string && request.resource.data.schoolName.size() >= 3 && request.resource.data.schoolName.size() <= 80
+                    && get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.teacherId == request.auth.uid
+                    && exists(/databases/$(database)/documents/classes/$(request.resource.data.classId)/students/$(request.resource.data.studentUid));
+      allow update: if signedIn() && (resource.data.scholarUid == request.auth.uid || isAdmin())
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked']);
+      allow delete: if false;
+    }
+
     // Digital books: a paid book's file link sits in a private document
     match /books/{bid} {
       allow read: if signedIn();

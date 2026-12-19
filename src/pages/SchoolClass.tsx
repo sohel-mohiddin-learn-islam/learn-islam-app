@@ -6,6 +6,8 @@ import { deleteEvent } from "@/lib/events";
 import { schoolId, callStudents, classSessions, classStudents, createSession, deleteClass, getClass, getStudent, joinFreeClass, leaveClass, myAttendance, setClassActive, type Attend, type SClass, type Student } from "@/lib/school";
 import PaySheet from "@/components/PaySheet";
 import { classExams, type Exam } from "@/lib/exams";
+import CertViewer from "@/components/CertViewer";
+import { classCerts, issueCert, myCerts, setCertRevoked, type Cert } from "@/lib/certs";
 import { checkPendingTicket, getPendingTicket } from "@/lib/tickets";
 import type { EventItem } from "@/lib/events";
 
@@ -16,10 +18,13 @@ export default function SchoolClass() {
   const cid = p?.cid || "";
   const { user } = useAuth();
   const [, go] = useLocation();
-  const [c, setC] = useState<SClass | null | undefined>(undefined), [me, setMe] = useState<Student | null>(null), [sess, setSess] = useState<EventItem[]>([]), [stu, setStu] = useState<Student[]>([]), [att, setAtt] = useState<Attend[]>([]), [exs, setExs] = useState<Exam[]>([]);
+  const [c, setC] = useState<SClass | null | undefined>(undefined), [me, setMe] = useState<Student | null>(null), [sess, setSess] = useState<EventItem[]>([]), [stu, setStu] = useState<Student[]>([]), [att, setAtt] = useState<Attend[]>([]), [exs, setExs] = useState<Exam[]>([]), [certs, setCerts] = useState<Cert[]>([]), [issue, setIssue] = useState<Student | null>(null), [viewCert, setViewCert] = useState<Cert | null>(null);
+  const [cf, setCf] = useState({ date: new Date().toISOString().slice(0, 10), course: "", school: "", grade: "" });
   const [msg, setMsg] = useState(""), [busy, setBusy] = useState(false), [f, setF] = useState({ title: "", date: "", time: "", mins: "60" }), [call, setCall] = useState<{ id: string; done: number; total: number } | null>(null), [payOpen, setPayOpen] = useState(false);
   const stopRef = useRef(false);
   const teacher = !!user && c?.teacherId === user.uid;
+  const loadCerts = () => { if (!user || !c) return; (teacher ? classCerts(cid, user.uid) : me ? myCerts(user.uid).then((l) => l.filter((x) => x.classId === cid)) : Promise.resolve([])).then(setCerts).catch(() => {}); };
+  useEffect(() => { loadCerts(); }, [c?.id, user?.uid, teacher, !!me]);
   const load = async () => {
     const co = await getClass(cid); setC(co); if (!co) return;
     classSessions(cid).then(setSess).catch(() => {});
@@ -105,6 +110,33 @@ export default function SchoolClass() {
 
       {teacher && <><p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-3 px-1">Students ({stu.length})</p>
         <Card>{stu.length === 0 && <p className="text-sm text-white/60">No students yet.</p>}{stu.map((s) => <div key={s.id} className="flex items-center gap-2 py-1.5 text-sm"><span className="flex-1 truncate">{s.name} <span className="ml-1 font-mono text-[11px] font-bold text-sky-300">{schoolId(s.uid)}</span></span><span className="text-xs text-white/40">{s.paid ? "paid" : "free"}</span><button onClick={async () => { if (confirm(`Remove ${s.name}?`)) { await leaveClass(cid, s.uid).catch(() => {}); load(); } }} className="text-xs text-white/40 underline">Remove</button></div>)}</Card></>}
+      {teacher && stu.length > 0 && <><p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-3 px-1">🎓 Certificates</p>
+        <Card>
+          <p className="text-xs text-white/55 mb-2">When a student completes this course, give them a digital certificate with their name, the course, the date and your school name. It can be checked online by anyone, so it can help them with a job or a new course.</p>
+          {stu.map((s) => { const ct = certs.find((x) => x.studentUid === s.uid); return (
+            <div key={s.id} className="flex items-center gap-2 py-1.5 text-sm border-t border-white/5">
+              <span className="flex-1 truncate">{s.name}</span>
+              {ct ? <><button onClick={() => setViewCert(ct)} className="text-xs rounded-full bg-emerald-400/20 text-emerald-300 px-3 py-1 font-semibold">{ct.revoked ? "Cancelled" : "✓ Issued · View"}</button>
+                <button onClick={async () => { if (confirm(ct.revoked ? "Make this certificate valid again?" : "Cancel this certificate? It will show as not valid when checked.")) { await setCertRevoked(ct.id, !ct.revoked).catch(() => setMsg("Could not change the certificate.")); loadCerts(); } }} className="text-xs text-white/40 underline">{ct.revoked ? "Restore" : "Cancel"}</button></>
+              : <button onClick={() => { setIssue(s); setCf({ date: new Date().toISOString().slice(0, 10), course: c.title, school: (() => { try { return localStorage.getItem("li_brand_" + user!.uid) || ""; } catch { return ""; } })(), grade: "" }); }} className="text-xs rounded-full bg-amber-400 text-black px-3 py-1 font-bold">Give certificate</button>}
+            </div>); })}
+          {issue && <div className="mt-3 rounded-2xl bg-white/5 p-3 space-y-2">
+            <p className="font-semibold text-sm">Certificate for {issue.name} <span className="font-mono text-[11px] text-sky-300">{schoolId(issue.uid)}</span></p>
+            <label className="block text-xs text-white/60">Course name<input value={cf.course} onChange={(e) => setCf({ ...cf, course: e.target.value })} maxLength={120} className={inputCls + " mt-1"} /></label>
+            <label className="block text-xs text-white/60">Your school / brand name (shown on the certificate)<input value={cf.school} onChange={(e) => setCf({ ...cf, school: e.target.value })} maxLength={80} placeholder="e.g. Al-Noor Islamic Academy" className={inputCls + " mt-1"} /></label>
+            <label className="block text-xs text-white/60">Completion date<input type="date" value={cf.date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setCf({ ...cf, date: e.target.value })} className={inputCls + " mt-1"} /></label>
+            <label className="block text-xs text-white/60">Result or grade (optional)<input value={cf.grade} onChange={(e) => setCf({ ...cf, grade: e.target.value })} maxLength={30} placeholder="e.g. A+ or 92%" className={inputCls + " mt-1"} /></label>
+            <div className="flex gap-2"><Btn disabled={busy} className="flex-1" onClick={async () => {
+              if (cf.course.trim().length < 3) return setMsg("Write the course name.");
+              if (cf.school.trim().length < 3) return setMsg("Write your school or brand name.");
+              const when = new Date(cf.date + "T12:00:00").getTime(); if (!cf.date || isNaN(when)) return setMsg("Choose the completion date.");
+              setBusy(true); setMsg("");
+              try { try { localStorage.setItem("li_brand_" + user!.uid, cf.school.trim()); } catch { /* */ } const ct = await issueCert({ studentUid: issue.uid, studentName: issue.name, classId: cid, courseName: cf.course, schoolName: cf.school, scholarUid: user!.uid, scholarName: c.teacherName, completedAt: when, grade: cf.grade }); setIssue(null); loadCerts(); setViewCert(ct); setMsg(`Certificate given to ${issue.name}. They were notified.`); } catch { setMsg("Could not issue the certificate. Publish the latest Firestore rules."); }
+              setBusy(false); }}>{busy ? "Issuing…" : "Issue certificate"}</Btn><button onClick={() => setIssue(null)} className="rounded-2xl bg-white/10 px-4 text-sm">Close</button></div>
+          </div>}
+        </Card></>}
+      {!teacher && me && certs.length > 0 && <Card><button onClick={() => go("/certificates")} className="w-full flex items-center gap-3 text-left"><span className="text-3xl">🎓</span><span className="flex-1"><span className="block font-bold">You have a certificate for this course</span><span className="block text-xs text-white/60">Open it to save as a picture or PDF, or share it.</span></span><span className="text-white/50">›</span></button></Card>}
+      {viewCert && <CertViewer cert={viewCert} onClose={() => setViewCert(null)} />}
       <p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-3 px-1">📝 Class exams</p>
       <Card>
         {!teacher && !me && <p className="text-sm text-white/60">Class exams can be written only by students who have joined{c.fee > 0 ? " and paid for" : ""} this class. Your digital ID card is linked to every paper.</p>}

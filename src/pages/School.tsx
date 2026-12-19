@@ -28,7 +28,8 @@ export default function School() {
     <Shell title="Islamic School">
       <Hero><p className="text-2xl font-bold">🏫 Islamic School</p><p className="text-sm text-white/70 mt-1">Join a class, get your digital ID card, and study live with a scholar. Joining a class session with your account marks you present automatically.</p>
         <div className="flex gap-2 flex-wrap mt-3"><button onClick={() => go("/exams")} className="rounded-full bg-white/15 font-bold text-sm px-4 py-2">📝 Exams</button><button onClick={() => go("/books")} className="rounded-full bg-white/15 font-bold text-sm px-4 py-2">📚 Books</button></div>
-        {user && <button onClick={() => go("/school/id")} className="mt-3 rounded-full bg-white text-black font-bold text-sm px-4 py-2">🪪 My ID card · {schoolId(user.uid)}</button>}</Hero>
+        {user && <button onClick={() => go("/school/id")} className="mt-3 rounded-full bg-white text-black font-bold text-sm px-4 py-2">🪪 My ID card · {schoolId(user.uid)}</button>}
+        {user && <button onClick={() => go("/certificates")} className="mt-3 ml-2 rounded-full bg-amber-400 text-black font-bold text-sm px-4 py-2">🎓 My certificates</button>}</Hero>
       {!user && <Card><p className="text-sm">Please sign in to join a class and get your ID card.</p></Card>}
       {teach.length > 0 && <><p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 px-1">Classes I teach</p>{teach.map((c) => <Row key={c.id} c={c} />)}</>}
       {mine.length > 0 && <><p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-3 px-1">My classes</p>{mine.map((c) => <Row key={c.id} c={c} />)}</>}
