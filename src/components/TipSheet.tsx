@@ -4,7 +4,7 @@ import { hasPaymentServer } from "@/lib/ads";
 import { TIP_AMOUNTS, finishTip, startTip } from "@/lib/tips";
 
 /** Bottom sheet: choose an amount and pay a small tip to a creator. */
-export default function TipSheet({ to, postId, onClose }: { to: { id: string; name: string }; postId?: string; onClose: () => void }) {
+export default function TipSheet({ to, postId, onClose, onDone }: { to: { id: string; name: string }; postId?: string; onClose: () => void; onDone?: (amount: number) => void }) {
   const { user } = useAuth();
   const [amt, setAmt] = useState(50);
   const [busy, setBusy] = useState(false);
@@ -17,7 +17,7 @@ export default function TipSheet({ to, postId, onClose }: { to: { id: string; na
     try {
       await startTip(user, to, amt, postId);
       const ok = await finishTip(user);
-      if (ok) setDone(true); else setErr("We did not receive the payment. If you paid, nothing is lost: contact us with your payment id.");
+      if (ok) { setDone(true); onDone?.(amt); } else setErr("We did not receive the payment. If you paid, nothing is lost: contact us with your payment id.");
     } catch (e: any) { setErr(e?.message || "Could not start the payment."); }
     setBusy(false);
   };

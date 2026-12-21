@@ -6,6 +6,7 @@ import { authedPost } from "@/lib/ads";
 import { markPresent } from "@/lib/school";
 import { getEvent, getScholars, grantSpeak, setCoHosts, type Scholar, notifyFollowers, lowerHand, raiseHand, sendChat, setChatOff, setLiveNow, type EventItem } from "@/lib/events";
 import { shareContent } from "@/lib/share";
+import TipSheet from "@/components/TipSheet";
 import { ChatTab, HandsTab, PollTab, useLiveData } from "@/components/LiveExtras";
 import { QABox } from "@/pages/Events";
 
@@ -136,6 +137,9 @@ export default function LivePlayer() {
     catch (e: any) { setErr(/not found|not in/i.test(String(e?.message)) ? "That person is not in the live session right now." : String(e?.message || "Could not change the mic. Is the Worker updated?")); }
   };
   const toggleSpeak = async () => { try { await roomRef.current?.localParticipant.setMicrophoneEnabled(!speaking); setSpeaking(!speaking); } catch { setErr("Allow the microphone for Learn Islam in your phone settings."); } };
+  const [tipTo, setTipTo] = useState<{ id: string; name: string } | null>(null), [pick, setPick] = useState(false);
+  const tipTargets = ev ? [{ id: ev.hostId, name: ev.hostName }, ...(ev.coHosts || []).map((c) => ({ id: c, name: ev.coHostNames?.[c] || "Scholar" }))] : [];
+  const openTip = () => { if (!user) return setErr("Please sign in to send a tip."); if (tipTargets.length > 1) setPick(true); else setTipTo(tipTargets[0]); };
   const myHand = data.hands.some((h) => h.uid === uid);
   const react = (e: string) => { if (!user || Date.now() - lastReact.current < 1200) return; lastReact.current = Date.now(); addFloat(e); sendChat(id, uid, uname, e, "react").catch(() => {}); };
   const toggleHand = () => (myHand ? lowerHand(id, uid) : raiseHand(id, uid, uname)).catch(() => {});
@@ -155,6 +159,9 @@ export default function LivePlayer() {
       <div className="absolute inset-0 pointer-events-none overflow-hidden">{floats.map((f) => <span key={f.k} className="absolute text-3xl" style={{ left: `${f.x}%`, bottom: 70, animation: "liFloat 2.6s ease-out forwards" }}>{f.e}</span>)}</div>
       {(state === "live" || !!yt) && <span className="absolute top-2 left-2 rounded-full bg-red-500 text-white text-xs font-bold px-2.5 py-1">● LIVE</span>}
       {running && <span className="absolute top-2 left-20 rounded-full bg-black/60 text-white text-xs px-2.5 py-1">👁 {viewers + (host ? 0 : 1)}</span>}
+      {!host && !!user && <button onClick={openTip} className="absolute top-2 right-20 rounded-full bg-emerald-500 text-black text-sm font-bold px-3 py-1">💚 Tip</button>}
+      {pick && <div className="absolute inset-0 z-10 bg-black/70 flex items-center justify-center p-4" onClick={() => setPick(false)}><div className="w-full max-w-xs rounded-2xl bg-neutral-900 text-white p-4" onClick={(e) => e.stopPropagation()}><p className="font-bold mb-2">Tip which scholar?</p>{tipTargets.map((t) => <button key={t.id} onClick={() => { setPick(false); setTipTo(t); }} className="w-full text-left rounded-xl bg-white/10 px-3 py-2 mb-2">💚 {t.name}</button>)}</div></div>}
+      {tipTo && <TipSheet to={tipTo} onClose={() => setTipTo(null)} onDone={(a) => { addFloat("💚"); sendChat(id, uid, uname, `💚 sent ₹${a} tip to ${tipTo.name}`, "msg").catch(() => {}); }} />}
       <button onClick={() => setBig(!big)} className="absolute top-2 right-2 rounded-full bg-black/60 text-white text-sm px-3 py-1">{big ? "✕ Close" : "⤢ Full"}</button>
       {!yt && (state === "idle" || state === "waiting" || state === "ended" || state === "connecting") && <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 text-white">
         <p className="text-4xl mb-2">{state === "ended" ? "🕌" : "🎙️"}</p>
