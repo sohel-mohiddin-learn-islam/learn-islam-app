@@ -628,6 +628,60 @@ service cloud.firestore {
     }
 
     // Digital books: a paid book's file link sits in a private document
+    // ===== Shop =====
+    function approvedSeller(u) { return exists(/databases/$(database)/documents/sellers/$(u)) && get(/databases/$(database)/documents/sellers/$(u)).data.status == 'approved'; }
+    match /shopConfig/{cid} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    match /sellers/{suid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && suid == request.auth.uid && request.resource.data.status == 'pending'
+                    && request.resource.data.keys().hasOnly(['shopName','ownerName','phone','city','about','category','status','createdAt']);
+      allow update: if isAdmin() || (signedIn() && suid == request.auth.uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shopName','phone','city','about']));
+      allow delete: if isAdmin();
+    }
+    match /products/{pid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.sellerId == request.auth.uid && approvedSeller(request.auth.uid) && request.resource.data.status == 'active'
+                    && request.resource.data.price is int && request.resource.data.price >= 1;
+      allow update: if isAdmin() || (signedIn() && resource.data.sellerId == request.auth.uid && resource.data.status != 'removed' && approvedSeller(request.auth.uid)
+                    && request.resource.data.sellerId == resource.data.sellerId && request.resource.data.status in ['active','hidden']
+                    && request.resource.data.price is int && request.resource.data.price >= 1);
+      allow delete: if isAdmin() || (signedIn() && resource.data.sellerId == request.auth.uid);
+    }
+    match /orders/{oid} {
+      allow read: if signedIn() && (resource.data.buyerId == request.auth.uid || resource.data.sellerId == request.auth.uid || isAdmin());
+      // online orders are written by the payment server; cash-on-delivery orders by the buyer with prices that must match the product
+      allow create: if signedIn() && request.resource.data.buyerId == request.auth.uid && request.resource.data.method == 'cod' && request.resource.data.status == 'placed'
+                    && request.resource.data.qty is int && request.resource.data.qty >= 1 && request.resource.data.qty <= 20
+                    && exists(/databases/$(database)/documents/products/$(request.resource.data.productId))
+                    && get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.status == 'active'
+                    && get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.cod == true
+                    && get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.sellerId == request.resource.data.sellerId
+                    && request.resource.data.sellerId != request.auth.uid
+                    && request.resource.data.unit == get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.price
+                    && request.resource.data.delivery == get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.delivery
+                    && request.resource.data.total == request.resource.data.unit * request.resource.data.qty + request.resource.data.delivery
+                    && request.resource.data.sellerAmount == 0 && request.resource.data.feePct == 0;
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.sellerId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','note','updatedAt'])
+            && request.resource.data.status in ['confirmed','shipped','delivered','cancelled'])
+        || (signedIn() && resource.data.buyerId == request.auth.uid && !('issue' in resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['issue','updatedAt'])
+            && request.resource.data.issue.status == 'open')
+        || (signedIn() && resource.data.buyerId == request.auth.uid && resource.data.method == 'cod' && resource.data.status == 'placed'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']) && request.resource.data.status == 'cancelled');
+      allow delete: if false;
+    }
+    match /shopPayouts/{pid} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'pending' && approvedSeller(request.auth.uid);
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow update: if isAdmin();
+    }
+
     match /books/{bid} {
       allow read: if signedIn();
       allow create: if isScholar() && request.resource.data.authorId == request.auth.uid;

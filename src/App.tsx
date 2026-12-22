@@ -100,6 +100,10 @@ const School = lazy(() => import("@/pages/School"));
 const SchoolId = lazy(() => import("@/pages/SchoolId"));
 const Certificates = lazy(() => import("@/pages/Certificates"));
 const Homework = lazy(() => import("@/pages/Homework"));
+const Shop = lazy(() => import("@/pages/Shop"));
+const ShopProduct = lazy(() => import("@/pages/ShopProduct"));
+const ShopSell = lazy(() => import("@/pages/ShopSell"));
+const ShopOrders = lazy(() => import("@/pages/ShopOrders"));
 const Progress = lazy(() => import("@/pages/Progress"));
 const CertVerify = lazy(() => import("@/pages/CertVerify"));
 const SchoolClass = lazy(() => import("@/pages/SchoolClass"));
@@ -218,6 +222,10 @@ function Router() {
           <Route path="/certificates" component={Certificates}/>
           <Route path="/school/homework/:cid/:hid" component={Homework}/>
           <Route path="/school/progress" component={Progress}/>
+          <Route path="/shop" component={Shop}/>
+          <Route path="/shop/p/:id" component={ShopProduct}/>
+          <Route path="/shop/sell" component={ShopSell}/>
+          <Route path="/shop/orders" component={ShopOrders}/>
           <Route path="/cert" component={CertVerify}/>
           <Route path="/cert/:code" component={CertVerify}/>
           <Route path="/school/class/:cid" component={SchoolClass}/>

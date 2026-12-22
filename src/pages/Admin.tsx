@@ -13,6 +13,7 @@ import { answerQuestion, openQuestions, type Question } from "@/lib/scholar";
 import { closeCampaign, createCampaign, donationsFor, getCampaigns, recalcRaised, type Campaign, type Donation } from "@/lib/community";
 import { clearErrors, getErrors, type AppError } from "@/lib/errors";
 import { addScholar, approveEvent, deleteEvent, getScholars, pendingEvents, removeScholar, setScholarShare, type EventItem, type Scholar } from "@/lib/events";
+import AdminShop from "./AdminShop";
 import AdminEdu, { BookReports, PkPayments } from "./AdminEdu";
 import VerifiedBadge, { markVerified } from "@/components/VerifiedBadge";
 
@@ -69,7 +70,7 @@ export default function Admin() {
   const addCamp = async () => { const g = parseInt(cf2.goal); if (!cf2.title.trim() || !cf2.orgName.trim() || !g) return setMsg("Add title, organisation and goal."); try { await createCampaign({ title: cf2.title.trim(), story: cf2.story.trim(), orgName: cf2.orgName.trim(), goal: g }); setCf2({ title: "", story: "", orgName: "", goal: "" }); loadCamps(); } catch (e: any) { setMsg("Could not create: " + (e?.code || "")); } };
   const [pkN, setPkN] = useState(0);
   useEffect(() => { if (isAdmin) getCountFromServer(query(collection(db, "manualPayments"), where("status", "==", "pending"))).then((c) => setPkN(c.data().count)).catch(() => {}); }, [isAdmin]);
-  const [tab, setTab] = useState<"over" | "people" | "mod" | "edu" | "money" | "content">("over");
+  const [tab, setTab] = useState<"over" | "people" | "mod" | "edu" | "money" | "content" | "shop">("over");
   const [stats, setStats] = useState<Record<string, string> | null>(null);
   const loadStats = async () => {
     const cnt = async (c: string, ...w: any[]) => { try { return (await getCountFromServer(w.length ? query(collection(db, c), ...w) : collection(db, c))).data().count; } catch { return -1; } };
@@ -167,7 +168,7 @@ export default function Admin() {
       </div>
       {msg && <p className="text-sm mb-2 text-primary">{msg}</p>}
       <div className="sticky top-0 z-20 -mx-4 px-4 py-2 bg-background/95 backdrop-blur flex gap-1.5 overflow-x-auto">
-        {([["over", "📊 Overview", 0], ["mod", "🛡️ Moderation", appeals.length + rpts.length + reports.length + evs.length + qs.length], ["people", "👥 People", 0], ["edu", "🎓 Education", 0], ["money", "💰 Money", pays.filter((x) => x.status === "pending").length + pkN], ["content", "🎬 Content", reqs.filter((r) => r.status === "pending").length]] as const).map(([k, l, n]) => (
+        {([["over", "📊 Overview", 0], ["mod", "🛡️ Moderation", appeals.length + rpts.length + reports.length + evs.length + qs.length], ["people", "👥 People", 0], ["edu", "🎓 Education", 0], ["money", "💰 Money", pays.filter((x) => x.status === "pending").length + pkN], ["shop", "🛍️ Shop", 0], ["content", "🎬 Content", reqs.filter((r) => r.status === "pending").length]] as const).map(([k, l, n]) => (
           <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm ${tab === k ? "bg-primary text-primary-foreground font-semibold" : "bg-muted"}`}>{l}{n > 0 && <span className="ml-1.5 rounded-full bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5">{n}</span>}</button>
         ))}
       </div>
@@ -181,6 +182,7 @@ export default function Admin() {
       </>)}
       {tab === "mod" && <BookReports />}
       {tab === "edu" && <AdminEdu mode="edu" />}
+      {tab === "shop" && <AdminShop />}
       {tab === "money" && <PkPayments />}
       {tab === "money" && <AdminEdu mode="money" />}
       {tab === "mod" && (<>
