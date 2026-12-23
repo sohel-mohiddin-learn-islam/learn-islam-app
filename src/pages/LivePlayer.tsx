@@ -25,7 +25,7 @@ export default function LivePlayer() {
   const [state, setState] = useState<"idle" | "connecting" | "live" | "waiting" | "ended">("idle");
   const [err, setErr] = useState(""), [viewers, setViewers] = useState(0), [mic, setMic] = useState(true), [cam, setCam] = useState(true), [front, setFront] = useState(true);
   const [big, setBig] = useState(false), [tab, setTab] = useState<"chat" | "qa" | "hands" | "poll" | "people">("chat"), [people, setPeople] = useState<string[]>([]), [floats, setFloats] = useState<{ k: number; e: string; x: number }[]>([]), [chatOff, setChatOffS] = useState(false);
-  const [canSpeak, setCanSpeak] = useState(false), [speaking, setSpeaking] = useState(false), [speakers, setSpeakers] = useState<string[]>([]), [names, setNames] = useState<Record<string, string>>({});
+  const [canSpeak, setCanSpeak] = useState(false), [speaking, setSpeaking] = useState(false), [speakers, setSpeakers] = useState<string[]>([]), [cams, setCams] = useState<string[]>([]), [canCam, setCanCam] = useState(false), [camOn, setCamOn] = useState(false), [names, setNames] = useState<Record<string, string>>({});
   const [scholars, setScholars] = useState<Scholar[]>([]), [showCo, setShowCo] = useState(false);
   const lastReact = useRef(0), wake = useRef<any>(null);
   const addFloat = (e: string) => { const k = Date.now() + Math.random(); setFloats((f) => [...f.slice(-14), { k, e, x: 8 + Math.random() * 80 }]); setTimeout(() => setFloats((f) => f.filter((x) => x.k !== k)), 2600); };
@@ -92,9 +92,15 @@ export default function LivePlayer() {
       room.on(lk.RoomEvent.ParticipantPermissionsChanged, (_prev: any, p: any) => {
         if (p.identity === room.localParticipant.identity) {
           const can = !!room.localParticipant.permissions?.canPublish && !publish;
-          setCanSpeak(can);
+          const cam = can && ((room.localParticipant.permissions as any)?.canPublishSources || []).includes(1);
+          setCanSpeak(can); setCanCam(cam);
+          if (!cam && !publish) { room.localParticipant.setCameraEnabled(false).catch(() => {}); setCamOn(false); dropTile(room.localParticipant.identity); }
           if (!can) { setSpeaking(false); if (!publish) room.localParticipant.setMicrophoneEnabled(false).catch(() => {}); }
-        } else setSpeakers((s) => (p.permissions?.canPublish && p.identity !== ev?.hostId && !ev?.coHosts?.includes(p.identity) ? Array.from(new Set([...s, p.identity])) : s.filter((x) => x !== p.identity)));
+        } else {
+          const pc = !!p.permissions?.canPublish && ((p.permissions as any)?.canPublishSources || []).includes(1);
+          setCams((c) => (pc && p.identity !== ev?.hostId && !ev?.coHosts?.includes(p.identity) ? Array.from(new Set([...c, p.identity])) : c.filter((x) => x !== p.identity)));
+        }
+        if (p.identity !== room.localParticipant.identity) setSpeakers((s) => (p.permissions?.canPublish && p.identity !== ev?.hostId && !ev?.coHosts?.includes(p.identity) ? Array.from(new Set([...s, p.identity])) : s.filter((x) => x !== p.identity)));
       });
       room.on(lk.RoomEvent.TrackSubscribed, (t: any, _pub: any, p: any) => { attach(t, p?.identity, p?.name); setState("live"); });
       room.on(lk.RoomEvent.TrackUnsubscribed, (t: any, _pub: any, p: any) => { try { t.detach().forEach((e: HTMLElement) => e.remove()); } catch { /* */ } if (t.kind === "video") { dropTile(p?.identity || "host"); if (!publish && !boxRef.current?.children.length) setState("waiting"); } });
@@ -135,10 +141,18 @@ export default function LivePlayer() {
   const toggleCam = async () => { await roomRef.current?.localParticipant.setCameraEnabled(!cam).catch(() => {}); setCam(!cam); };
 
   const uid = user?.uid || "", uname = user?.displayName || "User";
-  const grant = async (who: string, allow: boolean) => {
+  const grant = async (who: string, allow: boolean, video = false) => {
     setErr("");
-    try { await grantSpeak(id, who, allow); if (allow) lowerHand(id, who).catch(() => {}); setSpeakers((s) => (allow ? Array.from(new Set([...s, who])) : s.filter((x) => x !== who))); }
+    if (allow && video && !cams.includes(who) && cams.length >= 4) return setErr("Up to 4 students can use the camera together. Take one back first.");
+    try { await grantSpeak(id, who, allow, video); if (allow) lowerHand(id, who).catch(() => {}); setSpeakers((s) => (allow ? Array.from(new Set([...s, who])) : s.filter((x) => x !== who))); setCams((c) => (allow && video ? Array.from(new Set([...c, who])) : c.filter((x) => x !== who))); }
     catch (e: any) { setErr(/not found|not in/i.test(String(e?.message)) ? "That person is not in the live session right now." : String(e?.message || "Could not change the mic. Is the Worker updated?")); }
+  };
+  const toggleStudentCam = async () => {
+    const lp = roomRef.current?.localParticipant; if (!lp) return;
+    try {
+      if (camOn) { await lp.setCameraEnabled(false); dropTile(lp.identity); setCamOn(false); }
+      else { const pub = await lp.setCameraEnabled(true); if (pub?.track && boxRef.current) attach(pub.track, lp.identity, uname, true); setCamOn(true); }
+    } catch { setErr("Allow the camera for Learn Islam in your phone settings."); }
   };
   const toggleSpeak = async () => { try { await roomRef.current?.localParticipant.setMicrophoneEnabled(!speaking); setSpeaking(!speaking); } catch { setErr("Allow the microphone for Learn Islam in your phone settings."); } };
   useEffect(() => { setChatSlow(viewers > 100); return () => setChatSlow(false); }, [viewers > 100]);
@@ -196,6 +210,7 @@ export default function LivePlayer() {
         : <><Btn onClick={() => join(true)} className="w-full mb-2">{state === "ended" ? (host ? "Go live again" : "Rejoin") : host ? "🔴 Go live now" : "🎙️ Join as co-scholar"}</Btn><p className="text-xs text-white/50 mb-3">Tips for good quality: use Wi-Fi or strong 4G, sit in a quiet place with light in front of you, and keep the phone steady.</p></>)
         : (<>{!running && state !== "ended" && <Btn onClick={() => join(false)} className="w-full mb-3">▶ Watch live</Btn>}{state === "ended" && <Btn onClick={() => join(false)} className="w-full mb-3">Rejoin</Btn>}
           {canSpeak && <div className="rounded-2xl bg-emerald-400/15 border border-emerald-400/40 p-3 mb-3 flex items-center gap-3"><p className="text-sm flex-1">🎤 The host allowed you to speak. Everyone will hear you.</p><button onClick={toggleSpeak} className={`rounded-full px-4 py-2 text-sm font-semibold ${speaking ? "bg-red-500 text-white" : "bg-emerald-400 text-black"}`}>{speaking ? "Stop" : "Start speaking"}</button></div>}
+          {canCam && <div className="rounded-2xl bg-sky-400/15 border border-sky-400/40 p-3 mb-3 flex items-center gap-3"><p className="text-sm flex-1">🎥 The host allowed your camera. Everyone will see you.</p><button onClick={toggleStudentCam} className={`rounded-full px-4 py-2 text-sm font-semibold ${camOn ? "bg-red-500 text-white" : "bg-sky-400 text-black"}`}>{camOn ? "Stop camera" : "Start camera"}</button></div>}
           {running && <div className="flex items-center gap-2 mb-3">{REACTS.map((e) => <button key={e} onClick={() => react(e)} className="text-2xl rounded-full bg-white/10 w-11 h-11">{e}</button>)}<button onClick={toggleHand} className={`ml-auto rounded-full px-3 py-2 text-sm ${myHand ? "bg-amber-400 text-black font-semibold" : "bg-white/10"}`}>✋ {myHand ? "Lower" : "Raise"}</button></div>}</>)}
       {host && !yt && <div className="mb-3">
         <button onClick={() => { setShowCo(!showCo); if (!scholars.length) getScholars().then(setScholars).catch(() => {}); }} className="w-full rounded-2xl bg-white/10 py-2.5 text-sm font-semibold">👥 Co-scholars ({ev.coHosts?.length || 0}) {showCo ? "▲" : "▼"}</button>
@@ -208,7 +223,7 @@ export default function LivePlayer() {
       <Card>
         {tab === "chat" && <ChatTab eventId={id} data={data} uid={uid} name={uname} host={host} chatOff={chatOff || !!ev.chatOff} />}
         {tab === "qa" && <QABox e={ev} past={false} />}
-        {tab === "hands" && <HandsTab eventId={id} data={data} host={host} speakers={speakers} names={names} onGrant={grant} />}
+        {tab === "hands" && <HandsTab eventId={id} data={data} host={host} speakers={speakers} cams={cams} names={names} onGrant={grant} />}
         {tab === "poll" && <PollTab eventId={id} data={data} uid={uid} host={host} />}
         {tab === "people" && <div className="text-sm">{running ? <><p className="py-1">🎙️ {ev.hostName} <span className="text-white/45">(host)</span></p>{Object.entries(ev.coHostNames || {}).map(([k, n]) => <p key={k} className="py-1">🎙️ {n} <span className="text-white/45">(co-scholar)</span></p>)}{people.filter((n) => n !== ev.hostName && !Object.values(ev.coHostNames || {}).includes(n)).map((n, i) => <p key={i} className="py-1">👤 {n}</p>)}{people.length === 0 && <p className="text-xs text-white/45">Nobody else has joined yet.</p>}</> : <p className="text-xs text-white/45">Join the session to see who is here.</p>}</div>}
       </Card>

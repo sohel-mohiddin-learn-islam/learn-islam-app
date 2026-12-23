@@ -45,16 +45,16 @@ export function ChatTab({ eventId, data, uid, name, host, chatOff }: { eventId: 
   );
 }
 
-export function HandsTab({ eventId, data, host, speakers, names, onGrant }: { eventId: string; data: LiveData; host: boolean; speakers: string[]; names: Record<string, string>; onGrant: (uid: string, allow: boolean) => void }) {
+export function HandsTab({ eventId, data, host, speakers, names, onGrant, cams = [] }: { eventId: string; data: LiveData; host: boolean; speakers: string[]; names: Record<string, string>; onGrant: (uid: string, allow: boolean, video?: boolean) => void; cams?: string[] }) {
   const handIds = data.hands.map((h) => h.uid), onlyMic = speakers.filter((u) => !handIds.includes(u));
   return (
     <div>
       {data.hands.length === 0 && speakers.length === 0 && <p className="text-xs text-white/45">No raised hands.</p>}
-      {data.hands.map((h) => <div key={h.uid} className="flex items-center gap-2 py-1.5 text-sm"><span>{speakers.includes(h.uid) ? "🎤" : "✋"}</span><span className="flex-1 truncate">{h.name}</span>
-        {host && (speakers.includes(h.uid) ? <button onClick={() => onGrant(h.uid, false)} className="text-xs rounded-full bg-red-500/30 px-3 py-1">Take mic back</button> : <button onClick={() => onGrant(h.uid, true)} className="text-xs rounded-full bg-emerald-400 text-black font-semibold px-3 py-1">🎤 Allow to speak</button>)}
+      {data.hands.map((h) => <div key={h.uid} className="flex items-center gap-2 py-1.5 text-sm"><span>{cams.includes(h.uid) ? "🎥" : speakers.includes(h.uid) ? "🎤" : "✋"}</span><span className="flex-1 truncate">{h.name}</span>
+        {host && (speakers.includes(h.uid) ? <button onClick={() => onGrant(h.uid, false)} className="text-xs rounded-full bg-red-500/30 px-3 py-1">Take mic back</button> : <><button onClick={() => onGrant(h.uid, true)} className="text-xs rounded-full bg-emerald-400 text-black font-semibold px-3 py-1">🎤 Mic</button><button onClick={() => onGrant(h.uid, true, true)} className="text-xs rounded-full bg-sky-400 text-black font-semibold px-3 py-1">🎥 Camera + mic</button></>)}
         {host && <button onClick={() => lowerHand(eventId, h.uid).catch(() => {})} className="text-xs rounded-full bg-white/10 px-3 py-1">Lower</button>}</div>)}
-      {onlyMic.map((u) => <div key={u} className="flex items-center gap-2 py-1.5 text-sm"><span>🎤</span><span className="flex-1 truncate">{names[u] || "Speaker"} <span className="text-white/45 text-xs">on mic</span></span>{host && <button onClick={() => onGrant(u, false)} className="text-xs rounded-full bg-red-500/30 px-3 py-1">Take mic back</button>}</div>)}
-      {host && <p className="text-xs text-white/45 mt-1">Allow a person to speak only if you trust them. Everyone in the session will hear them. You can take the mic back at any time.</p>}
+      {onlyMic.map((u) => <div key={u} className="flex items-center gap-2 py-1.5 text-sm"><span>🎤</span><span className="flex-1 truncate">{names[u] || "Speaker"} <span className="text-white/45 text-xs">{cams.includes(u) ? "on camera" : "on mic"}</span></span>{host && !cams.includes(u) && <button onClick={() => onGrant(u, true, true)} className="text-xs rounded-full bg-sky-400 text-black font-semibold px-3 py-1">🎥 Camera</button>}{host && <button onClick={() => onGrant(u, false)} className="text-xs rounded-full bg-red-500/30 px-3 py-1">Take back</button>}</div>)}
+      {host && <p className="text-xs text-white/45 mt-1">Allow a person to speak or use the camera only if you trust them. Everyone in the session will hear and see them (up to 4 students on camera). You can take the mic back at any time.</p>}
     </div>
   );
 }

@@ -68,7 +68,7 @@ export function notifyFollowers(hostId: string, title: string, body: string, rou
 /* ---------- letting a viewer speak (host only; the server changes the viewer's permission) ---------- */
 /** The host adds or removes co-scholars who can broadcast in the same live room (max 6). */
 export const setCoHosts = (id: string, coHosts: string[], coHostNames: Record<string, string>) => updateDoc(doc(db, "events", id), { coHosts: coHosts.slice(0, 6), coHostNames });
-export const grantSpeak = (eventId: string, who: string, allow: boolean) => authedPost("/live/grant", { eventId, who, allow });
+export const grantSpeak = (eventId: string, who: string, allow: boolean, video = false) => (video ? authedPost("/live/grant2", { eventId, who, allow, video: true }) : authedPost("/live/grant", { eventId, who, allow }));
 
 /* ---------- invites ---------- */
 export const INVITE_TIERS = [[1, "🌱", "First invite"], [5, "🌿", "5 friends"], [10, "🌳", "10 friends"], [25, "⭐", "25 friends"], [50, "🏆", "50 friends"]] as const;
