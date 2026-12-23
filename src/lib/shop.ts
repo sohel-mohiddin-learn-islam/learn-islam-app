@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, query, setDoc, updateDoc, where } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
 import { db } from "./firebase";
 import { authedPost, checkPayment } from "./ads";
 import { pushTo } from "./notifications";
@@ -8,7 +8,7 @@ export type Seller = { uid: string; shopName: string; ownerName: string; phone: 
 export type Product = { id: string; sellerId: string; shopName: string; title: string; desc: string; price: number; mrp?: number; category: string; images: string[]; stock?: number; delivery: number; cod: boolean; online: boolean; city: string; status: "active" | "hidden" | "removed"; createdAt: number };
 export type Issue = { text: string; at: number; status: "open" | "resolved"; note?: string };
 export type OrderStatus = "placed" | "confirmed" | "shipped" | "delivered" | "cancelled" | "refunded";
-export type Order = { id: string; buyerId: string; buyerName: string; buyerPhone: string; address: string; sellerId: string; shopName: string; productId: string; title: string; image: string; qty: number; unit: number; delivery: number; total: number; method: "cod" | "online"; paymentId?: string; status: OrderStatus; feePct: number; sellerAmount: number; createdAt: number; note?: string; issue?: Issue; updatedAt?: number };
+export type Order = { id: string; buyerId: string; buyerName: string; buyerPhone: string; address: string; sellerId: string; shopName: string; productId: string; title: string; image: string; qty: number; unit: number; delivery: number; total: number; method: "cod" | "online"; paymentId?: string; status: OrderStatus; feePct: number; sellerAmount: number; createdAt: number; note?: string; issue?: Issue; updatedAt?: number; deliveredAt?: any; buyerConfirmed?: boolean };
 export type ShopPayout = { id: string; uid: string; name: string; amount: number; upi: string; status: "pending" | "paid" | "rejected"; createdAt: number; note?: string };
 
 const mapD = (s: any) => s.docs.map((d: any) => ({ id: d.id, ...d.data() }));
@@ -45,9 +45,13 @@ export async function placeCod(u: { uid: string; name: string }, p: Product, qty
   return r.id;
 }
 export async function setOrderStatus(o: Order, status: OrderStatus, note = "") {
-  await updateDoc(doc(db, "orders", o.id), { status, note, updatedAt: Date.now() });
+  await updateDoc(doc(db, "orders", o.id), { status, note, updatedAt: Date.now(), ...(status === "delivered" ? { deliveredAt: serverTimestamp() } : {}) });
   pushTo(o.buyerId, "📦 Order update", `Your order "${o.title}" is now ${status}.`, "/shop/orders").catch(() => {});
 }
+export const confirmReceived = (id: string) => updateDoc(doc(db, "orders", id), { buyerConfirmed: true, updatedAt: Date.now() });
+export const reportProduct = (uid: string, productId: string, reason: string) => setDoc(doc(db, "productReports", `${uid}_${productId}`), { reporterId: uid, productId, reason: reason.slice(0, 300), createdAt: Date.now() });
+export async function allProductReports(): Promise<{ id: string; productId: string; reporterId: string; reason: string; createdAt: number }[]> { return mapD(await getDocs(query(collection(db, "productReports"), limit(200)))).sort((a: any, b: any) => b.createdAt - a.createdAt); }
+export const deleteProductReport = (id: string) => deleteDoc(doc(db, "productReports", id));
 export const cancelOrder = (id: string) => updateDoc(doc(db, "orders", id), { status: "cancelled", updatedAt: Date.now() });
 export const reportIssue = (id: string, text: string) => updateDoc(doc(db, "orders", id), { issue: { text: text.slice(0, 500), at: Date.now(), status: "open" }, updatedAt: Date.now() });
 export const resolveIssue = (o: Order, note: string, refund: boolean) => updateDoc(doc(db, "orders", o.id), { issue: { ...(o.issue as Issue), status: "resolved", note: note.slice(0, 500) }, ...(refund ? { status: "refunded" } : {}), updatedAt: Date.now() });
@@ -80,8 +84,13 @@ export async function checkPendingShop(): Promise<"paid" | "wait" | "failed" | "
 }
 
 /* ---------- seller money ---------- */
-/** Online orders that were delivered and have no open complaint. */
-export const earned = (orders: Order[]) => orders.filter((o) => o.method === "online" && o.status === "delivered" && o.issue?.status !== "open").reduce((a, o) => a + o.sellerAmount, 0);
+export const HOLD_DAYS = 7;
+const delMs = (o: Order) => (o.deliveredAt?.toMillis ? o.deliveredAt.toMillis() : Number(o.deliveredAt) || 0);
+/** Safe to pay out: online, delivered, no open complaint, and the buyer confirmed OR 7 days passed since delivery. */
+export const releasable = (o: Order) => o.method === "online" && o.status === "delivered" && o.issue?.status !== "open" && (!!o.buyerConfirmed || (delMs(o) > 0 && Date.now() - delMs(o) >= HOLD_DAYS * 864e5));
+export const earned = (orders: Order[]) => orders.filter(releasable).reduce((a, o) => a + o.sellerAmount, 0);
+/** Delivered online money still waiting for confirmation or the 7-day hold. */
+export const holding = (orders: Order[]) => orders.filter((o) => o.method === "online" && o.status === "delivered" && !releasable(o) && o.issue?.status !== "open").reduce((a, o) => a + o.sellerAmount, 0);
 export async function myShopPayouts(uid: string): Promise<ShopPayout[]> { return (mapD(await getDocs(query(collection(db, "shopPayouts"), where("uid", "==", uid), limit(100)))) as ShopPayout[]).sort((a, b) => b.createdAt - a.createdAt); }
 export async function allShopPayouts(): Promise<ShopPayout[]> { return (mapD(await getDocs(query(collection(db, "shopPayouts"), limit(200)))) as ShopPayout[]).sort((a, b) => b.createdAt - a.createdAt); }
 export const requestShopPayout = (p: Omit<ShopPayout, "id" | "status" | "createdAt">) => addDoc(collection(db, "shopPayouts"), { ...p, status: "pending", createdAt: Date.now() });

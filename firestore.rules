@@ -645,10 +645,12 @@ service cloud.firestore {
     match /products/{pid} {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.sellerId == request.auth.uid && approvedSeller(request.auth.uid) && request.resource.data.status == 'active'
-                    && request.resource.data.price is int && request.resource.data.price >= 1;
+                    && request.resource.data.price is int && request.resource.data.price >= 1
+                    && request.resource.data.title is string && request.resource.data.title.size() >= 3 && request.resource.data.title.size() <= 100 && request.resource.data.desc.size() <= 1500 && request.resource.data.images.size() >= 1 && request.resource.data.images.size() <= 4 && request.resource.data.delivery is int && request.resource.data.delivery >= 0 && request.resource.data.delivery <= 5000 && request.resource.data.price <= 500000;
       allow update: if isAdmin() || (signedIn() && resource.data.sellerId == request.auth.uid && resource.data.status != 'removed' && approvedSeller(request.auth.uid)
                     && request.resource.data.sellerId == resource.data.sellerId && request.resource.data.status in ['active','hidden']
-                    && request.resource.data.price is int && request.resource.data.price >= 1);
+                    && request.resource.data.price is int && request.resource.data.price >= 1
+                    && request.resource.data.title is string && request.resource.data.title.size() >= 3 && request.resource.data.title.size() <= 100 && request.resource.data.desc.size() <= 1500 && request.resource.data.images.size() >= 1 && request.resource.data.images.size() <= 4 && request.resource.data.delivery is int && request.resource.data.delivery >= 0 && request.resource.data.delivery <= 5000 && request.resource.data.price <= 500000);
       allow delete: if isAdmin() || (signedIn() && resource.data.sellerId == request.auth.uid);
     }
     match /orders/{oid} {
@@ -660,21 +662,29 @@ service cloud.firestore {
                     && get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.status == 'active'
                     && get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.cod == true
                     && get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.sellerId == request.resource.data.sellerId
-                    && request.resource.data.sellerId != request.auth.uid
+                    && request.resource.data.sellerId != request.auth.uid && approvedSeller(request.resource.data.sellerId)
                     && request.resource.data.unit == get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.price
                     && request.resource.data.delivery == get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.delivery
                     && request.resource.data.total == request.resource.data.unit * request.resource.data.qty + request.resource.data.delivery
                     && request.resource.data.sellerAmount == 0 && request.resource.data.feePct == 0;
       allow update: if isAdmin()
         || (signedIn() && resource.data.sellerId == request.auth.uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','note','updatedAt'])
-            && request.resource.data.status in ['confirmed','shipped','delivered','cancelled'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','note','updatedAt','deliveredAt'])
+            && ((resource.data.status == 'placed' && request.resource.data.status in ['confirmed','cancelled'])
+             || (resource.data.status == 'confirmed' && request.resource.data.status in ['shipped','cancelled'])
+             || (resource.data.status == 'shipped' && request.resource.data.status == 'delivered' && request.resource.data.deliveredAt == request.time)))
+        || (signedIn() && resource.data.buyerId == request.auth.uid && resource.data.status in ['shipped','delivered']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['buyerConfirmed','updatedAt']) && request.resource.data.buyerConfirmed == true)
         || (signedIn() && resource.data.buyerId == request.auth.uid && !('issue' in resource.data)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['issue','updatedAt'])
             && request.resource.data.issue.status == 'open')
         || (signedIn() && resource.data.buyerId == request.auth.uid && resource.data.method == 'cod' && resource.data.status == 'placed'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']) && request.resource.data.status == 'cancelled');
       allow delete: if false;
+    }
+    match /productReports/{rid} {
+      allow create: if signedIn() && request.resource.data.reporterId == request.auth.uid && rid == request.auth.uid + '_' + request.resource.data.productId && request.resource.data.reason.size() <= 300;
+      allow read, update, delete: if isAdmin();
     }
     match /shopPayouts/{pid} {
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'pending' && approvedSeller(request.auth.uid);

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useRoute } from "wouter";
 import Shell, { Btn, Card, inputCls } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
-import { getProduct, getFeePct, getSeller, placeCod, startShopPay, type Product, type Seller } from "@/lib/shop";
+import { getProduct, getFeePct, getSeller, placeCod, reportProduct, startShopPay, type Product, type Seller } from "@/lib/shop";
 
 export default function ShopProduct() {
   const [, p] = useRoute("/shop/p/:id");
@@ -36,6 +36,7 @@ export default function ShopProduct() {
       <Card><p className="text-sm whitespace-pre-wrap">{it.desc || "No description."}</p></Card>
       <Card><p className="text-xs text-white/50">Sold by</p><p className="font-bold">{seller?.shopName || it.shopName} {it.city && <span className="text-xs text-white/50 font-normal">· {it.city}</span>}</p>
         {seller?.phone && <a href={`https://wa.me/${seller.phone.replace(/\D/g, "").replace(/^0/, "91")}`} target="_blank" rel="noreferrer" className="text-sm text-emerald-300 underline">💬 Chat on WhatsApp</a>}</Card>
+      <p className="text-[11px] text-amber-200/90 rounded-xl bg-amber-400/10 px-3 py-2 mb-3">🔒 For your safety: pay only inside the app or in cash on delivery. Never send money to a personal account, and never share an OTP or card details.</p>
       {done ? <Card><p className="font-bold">✅ Order placed</p><p className="text-sm text-white/70 mt-1">The seller will contact you. You pay cash when it arrives. Track it in Shop → My orders.</p></Card>
         : !buy ? <Btn disabled={out} onClick={() => setBuy(true)} className="w-full" style={{ background: "linear-gradient(90deg,#34d399,#38bdf8)" }}>{out ? "Out of stock" : "Buy now"}</Btn>
         : <Card><div className="space-y-2">
@@ -48,6 +49,7 @@ export default function ShopProduct() {
           {msg && <p className="text-sm text-amber-300">{msg}</p>}
           <Btn disabled={busy} onClick={order} className="w-full" style={{ background: "linear-gradient(90deg,#34d399,#38bdf8)" }}>{busy ? "Please wait…" : method === "cod" ? "Place order" : `Pay ₹${total}`}</Btn>
         </div></Card>}
+      {!!user && user.uid !== it.sellerId && <button onClick={async () => { const r = prompt("Why are you reporting this product? (fake, banned item, cheating…)"); if (r && r.trim().length >= 5) { await reportProduct(user.uid, it.id, r.trim()).then(() => setMsg("Reported to the admin. Thank you.")).catch(() => setMsg("Could not send.")); } }} className="text-xs underline text-white/50 mt-3">🚩 Report this product</button>}
       {!buy && msg && <p className="text-sm text-amber-300 mt-2">{msg}</p>}
     </Shell>
   );

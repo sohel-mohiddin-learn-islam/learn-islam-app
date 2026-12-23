@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import Shell, { Btn, Card, Hero, inputCls } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { uploadImage } from "@/lib/posts";
-import { SHOP_CATS, addProduct, applySeller, balanceShop, deleteProduct, earned, getFeePct, getSeller, myProducts, myShopPayouts, requestShopPayout, sellerOrders, setOrderStatus, updateProduct, type Order, type Product, type Seller, type ShopPayout } from "@/lib/shop";
+import { SHOP_CATS, addProduct, applySeller, balanceShop, deleteProduct, earned, getFeePct, holding, HOLD_DAYS, getSeller, myProducts, myShopPayouts, requestShopPayout, sellerOrders, setOrderStatus, updateProduct, type Order, type Product, type Seller, type ShopPayout } from "@/lib/shop";
 
 const MIN_PAYOUT = 100;
 const NEXT: Record<string, Order["status"][]> = { placed: ["confirmed", "cancelled"], confirmed: ["shipped", "cancelled"], shipped: ["delivered"] };
@@ -109,6 +109,7 @@ function Dashboard({ s, uid, name }: { s: Seller; uid: string; name: string }) {
       </>}
       {tab === "money" && <>
         <Card><p className="text-xs text-white/50">Available to withdraw (online orders delivered{fee > 0 ? `, after ${fee}% app fee` : ""})</p><p className="text-3xl font-bold">₹{Math.max(0, bal)}</p>
+          <p className="text-xs text-amber-200 mt-1">⏳ On hold: ₹{holding(orders)} (released when the buyer taps "I received it", or {HOLD_DAYS} days after delivery).</p>
           <p className="text-xs text-white/50 mt-1">Cash-on-delivery money you collect yourself. It is not counted here.</p>
           <input value={upi} onChange={(e) => setUpi(e.target.value)} placeholder="Your UPI ID" className={inputCls + " mt-3"} />
           <Btn disabled={bal < MIN_PAYOUT || !/^[\w.\-]{2,}@[\w]{2,}$/.test(upi.trim())} onClick={async () => { await requestShopPayout({ uid, name: s.shopName, amount: bal, upi: upi.trim() }).then(() => setMsg("Payout requested. The admin will pay your UPI.")).catch(() => setMsg("Could not request.")); load(); }} className="w-full mt-2 bg-emerald-400">Withdraw ₹{Math.max(0, bal)} (min ₹{MIN_PAYOUT})</Btn></Card>
