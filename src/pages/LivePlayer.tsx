@@ -4,7 +4,7 @@ import Shell, { Btn, Card } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { authedPost } from "@/lib/ads";
 import { markPresent } from "@/lib/school";
-import { getEvent, getScholars, grantSpeak, setCoHosts, type Scholar, notifyFollowers, lowerHand, raiseHand, sendChat, setChatOff, setLiveNow, type EventItem } from "@/lib/events";
+import { getEvent, getScholars, grantSpeak, setCoHosts, type Scholar, notifyFollowers, lowerHand, raiseHand, sendChat, setChatOff, setChatSlow, setLiveNow, type EventItem } from "@/lib/events";
 import { shareContent } from "@/lib/share";
 import TipSheet from "@/components/TipSheet";
 import { ChatTab, HandsTab, PollTab, useLiveData } from "@/components/LiveExtras";
@@ -39,7 +39,7 @@ export default function LivePlayer() {
   useEffect(() => {
     if (state !== "live" || !ev?.classId || !user || caster) return;
     const ping = () => markPresent(ev.classId!, ev.id, user).catch(() => {});
-    ping(); const t = setInterval(ping, 60000); return () => clearInterval(t);
+    ping(); const t = setInterval(ping, 90000); return () => clearInterval(t);
   }, [state, ev?.classId, user?.uid, caster]);
   const lockUp = (on: boolean) => { try { (window as any).LiOrient?.lock(on); } catch { /* */ } };
   useEffect(() => () => { lockUp(false); try { wake.current?.release(); } catch { /* */ } try { roomRef.current?.disconnect(); } catch { /* */ } }, []);
@@ -84,7 +84,11 @@ export default function LivePlayer() {
       roomRef.current = room;
       const count = () => { setViewers(Math.max(0, room.numParticipants - 1)); setPeople(Array.from(room.remoteParticipants.values()).map((p: any) => p.name || "User")); setNames(Object.fromEntries(Array.from(room.remoteParticipants.values()).map((p: any) => [p.identity, p.name || "User"]))); setSpeakers((s) => s.filter((x) => room.remoteParticipants.has(x))); };
       try { wake.current = await (navigator as any).wakeLock?.request("screen"); } catch { /* */ }
-      room.on(lk.RoomEvent.ParticipantConnected, count).on(lk.RoomEvent.ParticipantDisconnected, count);
+      // with hundreds of students joining at once, update the list at most every 1.5 s (otherwise the phone freezes)
+      let ct: any = null; const countSoon = () => { if (!ct) ct = setTimeout(() => { ct = null; count(); }, 1500); };
+      room.on(lk.RoomEvent.ParticipantConnected, countSoon).on(lk.RoomEvent.ParticipantDisconnected, countSoon);
+      // reactions travel inside the live connection (no database writes), so 1000 students can send hearts
+      room.on(lk.RoomEvent.DataReceived, (payload: Uint8Array, _p: any, _k: any, topic?: string) => { if (topic === "react") { try { addFloat(new TextDecoder().decode(payload).slice(0, 8)); } catch { /* */ } } });
       room.on(lk.RoomEvent.ParticipantPermissionsChanged, (_prev: any, p: any) => {
         if (p.identity === room.localParticipant.identity) {
           const can = !!room.localParticipant.permissions?.canPublish && !publish;
@@ -137,11 +141,12 @@ export default function LivePlayer() {
     catch (e: any) { setErr(/not found|not in/i.test(String(e?.message)) ? "That person is not in the live session right now." : String(e?.message || "Could not change the mic. Is the Worker updated?")); }
   };
   const toggleSpeak = async () => { try { await roomRef.current?.localParticipant.setMicrophoneEnabled(!speaking); setSpeaking(!speaking); } catch { setErr("Allow the microphone for Learn Islam in your phone settings."); } };
+  useEffect(() => { setChatSlow(viewers > 100); return () => setChatSlow(false); }, [viewers > 100]);
   const [tipTo, setTipTo] = useState<{ id: string; name: string } | null>(null), [pick, setPick] = useState(false);
   const tipTargets = ev ? [{ id: ev.hostId, name: ev.hostName }, ...(ev.coHosts || []).map((c) => ({ id: c, name: ev.coHostNames?.[c] || "Scholar" }))] : [];
   const openTip = () => { if (!user) return setErr("Please sign in to send a tip."); if (tipTargets.length > 1) setPick(true); else setTipTo(tipTargets[0]); };
   const myHand = data.hands.some((h) => h.uid === uid);
-  const react = (e: string) => { if (!user || Date.now() - lastReact.current < 1200) return; lastReact.current = Date.now(); addFloat(e); sendChat(id, uid, uname, e, "react").catch(() => {}); };
+  const react = (e: string) => { if (!user || Date.now() - lastReact.current < 1200) return; lastReact.current = Date.now(); addFloat(e); const lkp = roomRef.current?.localParticipant; if (lkp) lkp.publishData(new TextEncoder().encode(e), { reliable: false, topic: "react" }).catch(() => {}); else sendChat(id, uid, uname, e, "react").catch(() => {}); };
   const toggleHand = () => (myHand ? lowerHand(id, uid) : raiseHand(id, uid, uname)).catch(() => {});
 
   if (ev === undefined) return <Shell title="Live"><p className="text-white/60">Loading…</p></Shell>;

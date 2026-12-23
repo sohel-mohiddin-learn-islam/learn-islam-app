@@ -1,5 +1,6 @@
 import { collection, doc, getDoc, getDocs, limit, query, where } from "firebase/firestore";
 import { db } from "./firebase";
+import { forgetMyClasses } from "./school";
 import { authedPost, checkPayment } from "./ads";
 
 /* Paid sessions and paid classes. The price is set by the scholar; free is 0.
@@ -37,7 +38,7 @@ export async function checkPendingTicket(): Promise<"paid" | "wait" | "failed" |
   const r = await checkPayment(p.linkId).catch(() => null);
   if (r?.paid && r.paymentId) {
     const ok = await authedPost("/pay/ticket", { id: p.linkId }).then((x) => x?.ok === true).catch(() => false);
-    if (ok) { setPendingTicket(null); return "paid"; }
+    if (ok) { forgetMyClasses(); setPendingTicket(null); return "paid"; }
     return "wait";
   }
   if (r && (r.status === "expired" || r.status === "cancelled")) { setPendingTicket(null); return "failed"; }

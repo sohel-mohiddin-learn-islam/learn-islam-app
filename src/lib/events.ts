@@ -108,8 +108,11 @@ export const setLiveNow = (id: string, on: boolean) => updateDoc(doc(db, "events
 
 /* ---------- live room extras: chat, reactions, raised hands, polls ---------- */
 export type ChatMsg = { id: string; uid: string; name: string; text: string; kind: "msg" | "react"; createdAt: number };
+let chatSlow = false;
+/** Big rooms: the app asks each student to wait longer between chat messages so the room stays readable and cheap. */
+export const setChatSlow = (on: boolean) => { chatSlow = on; };
 export const sendChat = (eventId: string, uid: string, name: string, text: string, kind: "msg" | "react" = "msg") => {
-  if (kind === "msg") guardSend("lchat", text, 6, 15000);
+  if (kind === "msg") chatSlow ? guardSend("lchat", text, 1, 12000) : guardSend("lchat", text, 6, 15000);
   return addDoc(collection(db, "events", eventId, "chat"), { uid, name, text: text.trim().slice(0, 300), kind, createdAt: Date.now() });
 };
 export const deleteChat = (eventId: string, id: string) => deleteDoc(doc(db, "events", eventId, "chat", id));

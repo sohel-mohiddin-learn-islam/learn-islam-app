@@ -20,7 +20,7 @@ export default function SchoolAttendance() {
   if (!user || (c && c.teacherId !== user.uid)) return <Shell title="Attendance"><Card><p>Only the class teacher can see attendance.</p></Card></Shell>;
   const by = new Map(att.map((a) => [a.uid, a]));
   const present = stu.filter((s) => by.has(s.uid)), absent = stu.filter((s) => !by.has(s.uid));
-  const now = Date.now(), inClass = (a?: Attend) => !!a && now - a.lastSeen < 150000;
+  const now = Date.now(), inClass = (a?: Attend) => !!a && now - a.lastSeen < 210000;
   const share = () => { const t = `${c?.title} · ${e?.title}\nPresent (${present.length}): ${present.map((s) => `${s.name} ${schoolId(s.uid)}`).join(", ") || "-"}\nAbsent (${absent.length}): ${absent.map((s) => s.name).join(", ") || "-"}`; navigator.clipboard?.writeText(t).catch(() => {}); alert("Copied."); };
   const Row = ({ s, a }: { s: Student; a?: Attend }) => (
     <div className="flex items-center gap-2 py-2 border-b border-white/5 last:border-0 text-sm">
