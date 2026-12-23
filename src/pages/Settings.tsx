@@ -1,6 +1,7 @@
 import { shareContent } from "@/lib/share";
 import { useUnreadMessages } from "@/components/UnreadDot";
 import { useEffect, useState } from "react";
+import { registerAdminUid, shopAlerts } from "@/lib/shop";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { recordActivityAndDevice } from "@/lib/analytics";
@@ -26,12 +27,13 @@ type View =
 
 const APP_LINK = "https://github.com/sohel-mohiddin-learn-islam/learn-islam-app/releases/download/apk-latest/learn-islam.apk";
 
-function Row({ icon, label, value, onClick }: { icon: string; label: string; value?: string; onClick: () => void }) {
+function Row({ icon, label, value, onClick, badge }: { icon: string; label: string; value?: string; onClick: () => void; badge?: number }) {
   return (
     <button onClick={onClick} className="w-full flex items-center gap-4 px-4 py-3.5 hover:bg-muted text-left">
       <span className="text-2xl w-8 text-center">{icon}</span>
       <span className="flex-1 text-foreground">{label}</span>
       {value && <span className="text-foreground/60 text-sm">{value}</span>}
+      {!!badge && <span className="min-w-6 h-6 px-1.5 rounded-full bg-green-500 text-white text-xs font-bold flex items-center justify-center">{badge}</span>}
       <span className="text-foreground/40">›</span>
     </button>
   );
@@ -241,6 +243,8 @@ const chip = "bg-black/65 text-white rounded-full px-2 py-1 text-xs";
 export default function Settings() {
   const { user, signOut } = useAuth();
   const [, setLocation] = useLocation();
+  const [shopN, setShopN] = useState(0);
+  useEffect(() => { if (user?.email === "sohelsk9032899952@gmail.com") { registerAdminUid(user.uid); shopAlerts().then(setShopN).catch(() => {}); } }, [user?.uid]);
   const prefs = usePrefs();
   const unreadMsgs = useUnreadMessages();
   const [view, setView] = useState<View>("main");
@@ -499,7 +503,7 @@ export default function Settings() {
               <Row icon="💚" label="My earnings (tips)" onClick={() => setLocation("/earnings")} />
               <Row icon="🔔" label="Reminders and language" onClick={() => setLocation("/notification-settings")} />
               <Row icon="☁️" label="Backup, export and delete account" onClick={() => setLocation("/my-data")} />
-              {user.email === "sohelsk9032899952@gmail.com" && <Row icon="✅" label="Admin: green ticks & naat requests" onClick={() => setLocation("/admin")} />}
+              {user.email === "sohelsk9032899952@gmail.com" && <Row icon="✅" label="Admin: green ticks, naat requests & shop" badge={shopN} onClick={() => setLocation("/admin")} />}
               <Row icon="🪪" label="Accounts Center" onClick={() => setLocation("/accounts-center")} />
               <Row icon="👤" label="Edit profile" onClick={() => setLocation("/account")} />
             </Section>

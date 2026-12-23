@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import Shell, { Card, Hero, inputCls } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
-import { SHOP_CATS, checkPendingShop, getPendingShop, listProducts, type Product } from "@/lib/shop";
+import { SHOP_CATS, checkPendingShop, getPendingShop, listProducts, sellerNewOrders, type Product } from "@/lib/shop";
 
 /** Marketplace: browse products from approved sellers. */
 export default function Shop() {
   const { user } = useAuth();
   const [, go] = useLocation();
-  const [items, setItems] = useState<Product[] | null>(null), [q, setQ] = useState(""), [cat, setCat] = useState(""), [msg, setMsg] = useState("");
+  const [items, setItems] = useState<Product[] | null>(null), [q, setQ] = useState(""), [cat, setCat] = useState(""), [msg, setMsg] = useState(""), [newOrders, setNewOrders] = useState(0);
+  useEffect(() => { if (user) sellerNewOrders(user.uid).then(setNewOrders); }, [user?.uid]);
   useEffect(() => { listProducts().then(setItems).catch(() => setItems([])); }, []);
   useEffect(() => {
     if (!user || !getPendingShop()) return;
@@ -20,7 +21,7 @@ export default function Shop() {
   return (
     <Shell title="Shop">
       <Hero><p className="text-2xl font-bold">🛍️ Shop</p><p className="text-sm text-white/70 mt-1">Buy from approved sellers, or start your own business here.</p>
-        <div className="flex gap-2 flex-wrap mt-3"><button onClick={() => go("/shop/orders")} className="rounded-full bg-white/15 font-bold text-sm px-4 py-2">📦 My orders</button><button onClick={() => go("/shop/sell")} className="rounded-full bg-amber-400 text-black font-bold text-sm px-4 py-2">🏪 Start selling</button></div></Hero>
+        <div className="flex gap-2 flex-wrap mt-3"><button onClick={() => go("/shop/orders")} className="rounded-full bg-white/15 font-bold text-sm px-4 py-2">📦 My orders</button><button onClick={() => go("/shop/sell")} className="rounded-full bg-amber-400 text-black font-bold text-sm px-4 py-2">🏪 {newOrders > 0 ? "My shop" : "Start selling"}{newOrders > 0 && <span className="ml-2 rounded-full bg-red-500 text-white text-xs px-2 py-0.5">{newOrders} new order{newOrders > 1 ? "s" : ""}</span>}</button></div></Hero>
       {msg && <p className="rounded-xl bg-emerald-500/20 text-sm px-3 py-2 mb-3">{msg}</p>}
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products, shops, cities" className={inputCls + " mb-2"} />
       <div className="flex gap-1.5 overflow-x-auto pb-2 mb-2">{["", ...SHOP_CATS].map((c) => <button key={c} onClick={() => setCat(c)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs ${cat === c ? "bg-emerald-400 text-black font-bold" : "bg-white/10"}`}>{c || "All"}</button>)}</div>

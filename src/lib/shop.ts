@@ -1,7 +1,8 @@
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, getCountFromServer, getDoc, getDocs, limit, query, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
 import { db } from "./firebase";
 import { authedPost, checkPayment } from "./ads";
 import { pushTo } from "./notifications";
+import { sendMessage } from "./chat";
 
 export const SHOP_CATS = ["Books", "Attar & perfume", "Clothing", "Prayer items", "Food & dates", "Home & decor", "Electronics", "Kids", "Other"];
 export type Seller = { uid: string; shopName: string; ownerName: string; phone: string; city: string; about: string; category: string; status: "pending" | "approved" | "blocked"; createdAt: number; note?: string };
@@ -15,11 +16,32 @@ const mapD = (s: any) => s.docs.map((d: any) => ({ id: d.id, ...d.data() }));
 
 /* ---------- config (commission %) ---------- */
 export async function getFeePct(): Promise<number> { try { const d = await getDoc(doc(db, "shopConfig", "main")); return Math.min(100, Math.max(0, Number(d.data()?.feePct) || 0)); } catch { return 0; } }
-export const setFeePct = (n: number) => setDoc(doc(db, "shopConfig", "main"), { feePct: Math.min(100, Math.max(0, Math.round(n * 10) / 10)) });
+export const setFeePct = (n: number) => setDoc(doc(db, "shopConfig", "main"), { feePct: Math.min(100, Math.max(0, Math.round(n * 10) / 10)) }, { merge: true });
+/** The admin app saves its own uid here so that new sellers can send the admin a phone alert. */
+export const registerAdminUid = (uid: string) => setDoc(doc(db, "shopConfig", "main"), { adminUid: uid }, { merge: true }).catch(() => {});
+const adminUidOf = async (): Promise<string> => { try { return String((await getDoc(doc(db, "shopConfig", "main"))).data()?.adminUid || ""); } catch { return ""; } };
+/** Number of things that wait for the admin in the shop: new sellers, payout requests and open complaints. */
+export async function shopAlerts(): Promise<number> {
+  const c = async (q: any) => { try { return (await getCountFromServer(q)).data().count; } catch { return 0; } };
+  const [a, b, d] = await Promise.all([c(query(collection(db, "sellers"), where("status", "==", "pending"))), c(query(collection(db, "shopPayouts"), where("status", "==", "pending"))), c(query(collection(db, "orders"), where("issue.status", "==", "open")))]);
+  return a + b + d;
+}
+/** New orders waiting for this seller. */
+export async function sellerNewOrders(uid: string): Promise<number> { try { return (await getCountFromServer(query(collection(db, "orders"), where("sellerId", "==", uid), where("status", "==", "placed")))).data().count; } catch { return 0; } }
 
 /* ---------- sellers ---------- */
 export async function getSeller(uid: string): Promise<Seller | null> { try { const d = await getDoc(doc(db, "sellers", uid)); return d.exists() ? ({ uid, ...d.data() } as Seller) : null; } catch { return null; } }
-export const applySeller = (uid: string, f: Pick<Seller, "shopName" | "ownerName" | "phone" | "city" | "about" | "category">) => setDoc(doc(db, "sellers", uid), { ...f, status: "pending", createdAt: Date.now() });
+export async function applySeller(uid: string, f: Pick<Seller, "shopName" | "ownerName" | "phone" | "city" | "about" | "category">) {
+  await setDoc(doc(db, "sellers", uid), { ...f, status: "pending", createdAt: Date.now() });
+  adminUidOf().then((a) => { if (a) pushTo(a, "🏪 New seller application", `${f.shopName} (${f.ownerName}, ${f.city}) wants to become a seller.`, "/admin").catch(() => {}); });
+}
+export const welcomeText = (name: string) => `Assalamu alaikum wa rahmatullahi wa barakatuh ${name} 🌙\n\nCongratulations! 🎉 You have now become one of our beloved sellers of Learn Islam.\n\nBecome independent, inshaAllah. May Allah grant you success, barakah and halal rizq in your business. 🤲\n\nJazakAllahu khayran for supporting Learn Islam. We are always with you.\n\n— Learn Islam team`;
+/** Approves a seller, sends the welcome message as a chat from the admin, and a phone alert. Returns true when the chat message was delivered. */
+export async function approveSeller(s: Seller, adminUid: string): Promise<boolean> {
+  await setSellerStatus(s.uid, "approved");
+  pushTo(s.uid, "🎉 You are a Learn Islam seller", "Congratulations! Your shop is approved. Add your products now.", "/shop/sell").catch(() => {});
+  try { await sendMessage(adminUid, s.uid, welcomeText(s.ownerName || s.shopName)); return true; } catch { return false; }
+}
 export const updateSeller = (uid: string, f: Partial<Pick<Seller, "shopName" | "phone" | "city" | "about">>) => updateDoc(doc(db, "sellers", uid), f as any);
 export async function allSellers(): Promise<Seller[]> { return (mapD(await getDocs(query(collection(db, "sellers"), limit(300)))).map((x: any) => ({ ...x, uid: x.id })) as Seller[]).sort((a, b) => b.createdAt - a.createdAt); }
 export const setSellerStatus = (uid: string, status: Seller["status"], note = "") => updateDoc(doc(db, "sellers", uid), { status, note });
@@ -76,7 +98,11 @@ export async function checkPendingShop(): Promise<"paid" | "wait" | "failed" | "
   const r = await checkPayment(p.linkId).catch(() => null);
   if (r?.paid && r.paymentId) {
     const ok = await authedPost("/shop/confirm", { id: p.linkId, name: p.name, phone: p.phone, address: p.address }).then((x) => x?.ok === true).catch(() => false);
-    if (ok) { setPendingShop(null); return "paid"; }
+    if (ok) {
+      setPendingShop(null);
+      getProduct(p.productId).then((pr) => { if (pr) pushTo(pr.sellerId, "🛍️ New paid order", `${p.name} paid online for "${pr.title}". Please confirm and ship it.`, "/shop/sell").catch(() => {}); });
+      return "paid";
+    }
     return "wait";
   }
   if (r && (r.status === "expired" || r.status === "cancelled")) { setPendingShop(null); return "failed"; }

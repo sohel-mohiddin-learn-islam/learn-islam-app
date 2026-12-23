@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { allOrders, allProductReports, deleteProductReport, balanceShop, allProducts, allSellers, allShopPayouts, getFeePct, resolveIssue, setFeePct, setSellerStatus, setShopPayout, updateProduct, type Order, type Product, type Seller, type ShopPayout } from "@/lib/shop";
+import { useAuth } from "@/contexts/AuthContext";
+import { approveSeller, allOrders, allProductReports, deleteProductReport, balanceShop, allProducts, allSellers, allShopPayouts, getFeePct, resolveIssue, setFeePct, setSellerStatus, setShopPayout, updateProduct, type Order, type Product, type Seller, type ShopPayout } from "@/lib/shop";
 import { pushTo } from "@/lib/notifications";
 
 /** Admin: sellers, products, orders with complaints, payouts and the app fee. */
 export default function AdminShop() {
+  const { user } = useAuth();
   const [sec, setSec] = useState<"issues" | "reports" | "sellers" | "products" | "orders" | "payouts" | "fee">("issues");
   const [sellers, setSellers] = useState<Seller[]>([]), [prods, setProds] = useState<Product[]>([]), [orders, setOrders] = useState<Order[]>([]), [pays, setPays] = useState<ShopPayout[]>([]), [fee, setFee] = useState(""), [reps, setReps] = useState<any[]>([]), [msg, setMsg] = useState("");
   const [note, setNote] = useState<Record<string, string>>({});
@@ -34,7 +36,7 @@ export default function AdminShop() {
       {sec === "sellers" && sellers.map((x) => (
         <div key={x.uid} className="rounded-2xl border border-border p-3 mb-2 text-sm">
           <p className="font-semibold">{x.shopName} <span className="text-xs text-foreground/50">· {x.status}</span></p><p className="text-xs">{x.ownerName} · {x.phone} · {x.city} · {x.category}</p><p className="text-xs text-foreground/70 mt-1">{x.about}</p>
-          <div className="flex gap-2 mt-2">{x.status !== "approved" && <button onClick={async () => { await setSellerStatus(x.uid, "approved").catch(() => setMsg("Failed")); pushTo(x.uid, "🏪 Seller approved", "Your shop is approved. You can add products now.", "/shop/sell").catch(() => {}); load(); }} className="rounded-full bg-primary text-primary-foreground px-3 py-1.5 text-xs font-semibold">Approve</button>}{x.status !== "blocked" && <button onClick={async () => { const n = prompt("Reason (the seller will see it)") || ""; await setSellerStatus(x.uid, "blocked", n).catch(() => setMsg("Failed")); load(); }} className="rounded-full bg-red-500 text-white px-3 py-1.5 text-xs font-semibold">Block</button>}</div></div>))}
+          <div className="flex gap-2 mt-2">{x.status !== "approved" && <button onClick={async () => { try { const ok = await approveSeller(x, user!.uid); setMsg(ok ? `✅ ${x.shopName} approved. Welcome message sent in chat.` : `✅ ${x.shopName} approved. The welcome chat could not be sent (they may not accept messages), but they got a phone alert.`); } catch { setMsg("Failed to approve."); } load(); }} className="rounded-full bg-primary text-primary-foreground px-3 py-1.5 text-xs font-semibold">Approve</button>}{x.status !== "blocked" && <button onClick={async () => { const n = prompt("Reason (the seller will see it)") || ""; await setSellerStatus(x.uid, "blocked", n).catch(() => setMsg("Failed")); load(); }} className="rounded-full bg-red-500 text-white px-3 py-1.5 text-xs font-semibold">Block</button>}</div></div>))}
       {sec === "products" && prods.map((p) => (
         <div key={p.id} className="rounded-2xl border border-border p-3 mb-2 text-sm flex gap-3"><img src={p.images[0]} alt="" className="w-14 h-14 rounded-lg object-cover" /><div className="flex-1 min-w-0"><p className="font-semibold truncate">{p.title}</p><p className="text-xs text-foreground/60">₹{p.price} · {p.shopName} · {p.status}</p>
           <button onClick={async () => { await updateProduct(p.id, { status: p.status === "removed" ? "active" : "removed" }).catch(() => setMsg("Failed")); load(); }} className="text-xs underline mt-1">{p.status === "removed" ? "Restore" : "Remove (rule break)"}</button></div></div>))}
