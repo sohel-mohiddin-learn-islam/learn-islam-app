@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useRoute } from "wouter";
 import Shell, { Btn, Card, inputCls } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
-import { deleteEvent } from "@/lib/events";
-import { schoolId, callStudents, classSessions, classStudents, createSession, deleteClass, getClass, getStudent, joinFreeClass, leaveClass, myAttendance, setClassActive, type Attend, type SClass, type Student } from "@/lib/school";
+import { deleteEvent, getScholars, type Scholar } from "@/lib/events";
+import { isTeacherOf, setCoTeachers, schoolId, callStudents, classSessions, classStudents, createSession, deleteClass, getClass, getStudent, joinFreeClass, leaveClass, myAttendance, setClassActive, type Attend, type SClass, type Student } from "@/lib/school";
+import { pushTo } from "@/lib/notifications";
 import PaySheet from "@/components/PaySheet";
 import { classExams, type Exam } from "@/lib/exams";
 import CertViewer from "@/components/CertViewer";
@@ -25,7 +26,9 @@ export default function SchoolClass() {
   const [cf, setCf] = useState({ date: new Date().toISOString().slice(0, 10), course: "", school: "", grade: "" });
   const [msg, setMsg] = useState(""), [busy, setBusy] = useState(false), [f, setF] = useState({ title: "", date: "", time: "", mins: "60" }), [call, setCall] = useState<{ id: string; done: number; total: number } | null>(null), [payOpen, setPayOpen] = useState(false);
   const stopRef = useRef(false);
-  const teacher = !!user && c?.teacherId === user.uid;
+  const teacher = isTeacherOf(c, user?.uid), owner = !!user && c?.teacherId === user.uid;
+  const [pool, setPool] = useState<Scholar[] | null>(null);
+  const myName = !user || !c ? "" : owner ? c.teacherName : c.coNames?.[user.uid] || user.displayName || "Scholar";
   const loadCerts = () => { if (!user || !c) return; (teacher ? classCerts(cid, user.uid) : me ? myCerts(user.uid).then((l) => l.filter((x) => x.classId === cid)) : Promise.resolve([])).then(setCerts).catch(() => {}); };
   useEffect(() => { loadCerts(); }, [c?.id, user?.uid, teacher, !!me]);
   const load = async () => {
@@ -34,7 +37,7 @@ export default function SchoolClass() {
     classExams(cid).then(setExs).catch(() => {});
     if (user) {
       getStudent(cid, user.uid).then(setMe);
-      if (co.teacherId === user.uid) classStudents(cid).then(setStu).catch(() => {}); else myAttendance(cid, user.uid).then(setAtt).catch(() => {});
+      if (isTeacherOf(co, user.uid)) classStudents(cid).then(setStu).catch(() => {}); else myAttendance(cid, user.uid).then(setAtt).catch(() => {});
     }
   };
   useEffect(() => { load().catch(() => setC(null)); }, [cid, user?.uid]);
@@ -57,7 +60,7 @@ export default function SchoolClass() {
     const start = new Date(`${f.date}T${f.time || "00:00"}`).getTime();
     if (f.title.trim().length < 3 || !f.date || !start || start < Date.now() - 3600000) return setMsg("Add a topic and a future date and time.");
     setBusy(true); setMsg("");
-    try { await createSession(c, f.title.trim().slice(0, 100), start, Math.max(15, parseInt(f.mins) || 60)); setF({ ...f, title: "" }); setMsg("Session added."); load(); } catch { setMsg("Could not add. Check the Firestore rules are published."); }
+    try { await createSession(c, f.title.trim().slice(0, 100), start, Math.max(15, parseInt(f.mins) || 60), { uid: user!.uid, name: myName }); setF({ ...f, title: "" }); setMsg("Session added."); load(); } catch { setMsg("Could not add. Check the Firestore rules are published."); }
     setBusy(false);
   };
   const doCall = async (e: EventItem) => {
@@ -79,7 +82,7 @@ export default function SchoolClass() {
           {teacher && !over && <button disabled={!!call} onClick={() => doCall(e)} className="rounded-full px-4 py-1.5 text-sm font-bold text-black bg-amber-400">🔔 {call?.id === e.id ? `Calling ${call.done}/${call.total}…` : "Call students"}</button>}
           {teacher && <button onClick={() => go(`/school/attendance/${cid}/${e.id}`)} className="rounded-full px-4 py-1.5 text-sm font-bold text-black bg-sky-400">📋 Attendance</button>}
           {over && (teacher || me) && <button onClick={() => go("/events")} className="rounded-full bg-white/10 px-4 py-1.5 text-sm">Recording (Events → Past)</button>}
-          {teacher && <button onClick={async () => { if (confirm("Delete this session?")) { await deleteEvent(e.id).catch(() => {}); load(); } }} className="text-xs text-white/40 underline px-2">Delete</button>}
+          {teacher && (e.hostId === user?.uid || owner) && <button onClick={async () => { if (confirm("Delete this session?")) { await deleteEvent(e.id).catch(() => {}); load(); } }} className="text-xs text-white/40 underline px-2">Delete</button>}
         </div>
       </Card>
     );
@@ -89,7 +92,7 @@ export default function SchoolClass() {
   return (
     <Shell title="Class">
       <Card>
-        <p className="text-xl font-bold">🏫 {c.title}</p><p className="text-xs text-white/55 mt-1">by {c.teacherName}{c.schedule ? ` · ${c.schedule}` : ""}</p>
+        <p className="text-xl font-bold">🏫 {c.title}</p><p className="text-xs text-white/55 mt-1">by {[c.teacherName, ...Object.values(c.coNames || {})].join(", ")}{c.schedule ? ` · ${c.schedule}` : ""}</p>
         {c.desc && <p className="text-sm text-white/80 mt-2 whitespace-pre-wrap">{c.desc}</p>}
         <p className="mt-2"><span className={`rounded-full text-xs font-bold px-2 py-0.5 ${c.fee > 0 ? "bg-amber-400 text-black" : "bg-emerald-400 text-black"}`}>{c.fee > 0 ? `Admission ₹${c.fee}` : "Free class"}</span>{c.active === false && <span className="ml-2 text-xs text-red-300">Admissions closed</span>}</p>
         {!teacher && !me && c.active !== false && <Btn disabled={busy} onClick={join} className="w-full mt-3" style={{ background: "linear-gradient(90deg,#38bdf8,#34d399)" }}>{c.fee > 0 ? `Join this class · pay ₹${c.fee}` : "Join this class (free)"}</Btn>}
@@ -103,7 +106,15 @@ export default function SchoolClass() {
           <div className="flex gap-2"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inputCls} /><input type="time" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} className={inputCls} /></div>
           <input value={f.mins} inputMode="numeric" onChange={(e) => setF({ ...f, mins: e.target.value.replace(/\D/g, "") })} placeholder="Length in minutes" className={inputCls} />
           <Btn disabled={busy} onClick={addSession} className="w-full">Add session</Btn></div>
-        <div className="flex gap-2 mt-3 text-xs"><button onClick={async () => { await setClassActive(cid, c.active === false).catch(() => {}); load(); }} className="rounded-full bg-white/10 px-3 py-1.5">{c.active === false ? "Open admissions" : "Close admissions"}</button><button onClick={async () => { if (confirm("Delete this whole class?")) { await deleteClass(cid).catch(() => {}); go("/school"); } }} className="rounded-full bg-white/10 px-3 py-1.5 text-red-300">Delete class</button></div>
+        {owner && <div className="flex gap-2 mt-3 text-xs"><button onClick={async () => { await setClassActive(cid, c.active === false).catch(() => {}); load(); }} className="rounded-full bg-white/10 px-3 py-1.5">{c.active === false ? "Open admissions" : "Close admissions"}</button><button onClick={async () => { if (confirm("Delete this whole class?")) { await deleteClass(cid).catch(() => {}); go("/school"); } }} className="rounded-full bg-white/10 px-3 py-1.5 text-red-300">Delete class</button></div>}
+      </Card>}
+
+      {teacher && <Card>
+        <p className="font-bold">👥 Teaching team</p>
+        <p className="text-[11px] text-white/50 mb-2">Scholars of this class teach together. Everyone in the team can schedule sessions, go live, upload notes, give homework and exams, mark attendance and give certificates.{owner ? "" : " Only the class owner can change the team, fee or delete the class."}</p>
+        <p className="text-sm py-1">👑 {c.teacherName} <span className="text-xs text-white/45">(owner)</span></p>
+        {(c.coTeachers || []).map((u) => <p key={u} className="text-sm py-1 flex items-center">🎓 <span className="ml-1 flex-1">{c.coNames?.[u] || "Scholar"}</span>{owner && <button onClick={async () => { const nu = (c.coTeachers || []).filter((x) => x !== u), nn = { ...(c.coNames || {}) }; delete nn[u]; await setCoTeachers(cid, nu, nn).catch(() => setMsg("Could not remove.")); load(); }} className="text-xs underline text-red-300">Remove</button>}</p>)}
+        {owner && (pool === null ? <button onClick={() => getScholars().then(setPool).catch(() => setPool([]))} className="mt-2 w-full rounded-2xl bg-white/10 py-2 text-sm font-semibold">+ Add a scholar to the team</button> : <div className="mt-2 divide-y divide-white/10 max-h-56 overflow-y-auto rounded-xl bg-white/5">{pool.filter((x) => x.uid !== c.teacherId && !c.coTeachers?.includes(x.uid)).map((x) => <div key={x.uid} className="flex items-center gap-2 px-3 py-2 text-sm"><span className="flex-1 truncate">{x.name}</span><button disabled={(c.coTeachers || []).length >= 6} onClick={async () => { await setCoTeachers(cid, [...(c.coTeachers || []), x.uid], { ...(c.coNames || {}), [x.uid]: x.name }).then(() => pushTo(x.uid, "🎓 Teaching team", `${c.teacherName} added you as a teacher of "${c.title}".`, `/school/class/${cid}`).catch(() => {})).catch(() => setMsg("Could not add.")); setPool(null); load(); }} className="rounded-full bg-emerald-400 text-black text-xs font-bold px-3 py-1">Add</button></div>)}{!pool.length && <p className="text-xs text-white/50 p-3">No other scholars yet. The admin adds scholars.</p>}</div>)}
       </Card>}
 
       <p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 mt-2 px-1">Upcoming sessions</p>
@@ -134,7 +145,7 @@ export default function SchoolClass() {
               if (cf.school.trim().length < 3) return setMsg("Write your school or brand name.");
               const when = new Date(cf.date + "T12:00:00").getTime(); if (!cf.date || isNaN(when)) return setMsg("Choose the completion date.");
               setBusy(true); setMsg("");
-              try { try { localStorage.setItem("li_brand_" + user!.uid, cf.school.trim()); } catch { /* */ } const ct = await issueCert({ studentUid: issue.uid, studentName: issue.name, classId: cid, courseName: cf.course, schoolName: cf.school, scholarUid: user!.uid, scholarName: c.teacherName, completedAt: when, grade: cf.grade }); setIssue(null); loadCerts(); setViewCert(ct); setMsg(`Certificate given to ${issue.name}. They were notified.`); } catch { setMsg("Could not issue the certificate. Publish the latest Firestore rules."); }
+              try { try { localStorage.setItem("li_brand_" + user!.uid, cf.school.trim()); } catch { /* */ } const ct = await issueCert({ studentUid: issue.uid, studentName: issue.name, classId: cid, courseName: cf.course, schoolName: cf.school, scholarUid: user!.uid, scholarName: myName, completedAt: when, grade: cf.grade }); setIssue(null); loadCerts(); setViewCert(ct); setMsg(`Certificate given to ${issue.name}. They were notified.`); } catch { setMsg("Could not issue the certificate. Publish the latest Firestore rules."); }
               setBusy(false); }}>{busy ? "Issuing…" : "Issue certificate"}</Btn><button onClick={() => setIssue(null)} className="rounded-2xl bg-white/10 px-4 text-sm">Close</button></div>
           </div>}
         </Card></>}

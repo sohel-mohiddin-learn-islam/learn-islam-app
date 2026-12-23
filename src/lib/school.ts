@@ -4,13 +4,20 @@ import { createEvent, type EventItem } from "./events";
 import { pushTo } from "./notifications";
 
 /* ---------- Islamic School: classes, digital ID, automatic attendance ---------- */
-export type SClass = { id: string; title: string; desc: string; teacherId: string; teacherName: string; schedule: string; fee: number; active: boolean; createdAt: number };
+export type SClass = { id: string; title: string; desc: string; teacherId: string; teacherName: string; schedule: string; fee: number; active: boolean; createdAt: number; coTeachers?: string[]; coNames?: Record<string, string> };
+/** The class owner or one of the co-teachers (the teaching team). */
+export const isTeacherOf = (c: { teacherId: string; coTeachers?: string[] } | null | undefined, uid?: string | null) => !!c && !!uid && (c.teacherId === uid || !!c.coTeachers?.includes(uid));
 export type Student = { id: string; uid: string; name: string; photo?: string; enrolledAt: number; paid?: boolean };
 export type Attend = { id: string; uid: string; name: string; eventId: string; firstJoin: number; lastSeen: number; mins?: number; manual?: boolean };
 
 const mapC = (s: any) => s.docs.map((d: any) => ({ id: d.id, ...d.data() }));
 export const listClasses = async () => (mapC(await getDocs(query(collection(db, "classes"), limit(100)))) as SClass[]).filter((c) => c.active !== false).sort((a, b) => b.createdAt - a.createdAt);
-export const teacherClasses = async (uid: string) => (mapC(await getDocs(query(collection(db, "classes"), where("teacherId", "==", uid), limit(50)))) as SClass[]).sort((a, b) => b.createdAt - a.createdAt);
+export async function teacherClasses(uid: string): Promise<SClass[]> {
+  const [a, b] = await Promise.all([getDocs(query(collection(db, "classes"), where("teacherId", "==", uid), limit(50))), getDocs(query(collection(db, "classes"), where("coTeachers", "array-contains", uid), limit(50))).catch(() => null)]);
+  const m = new Map<string, SClass>(); [...mapC(a), ...(b ? mapC(b) : [])].forEach((x: any) => m.set(x.id, x));
+  return Array.from(m.values()).sort((x, y) => y.createdAt - x.createdAt);
+}
+export const setCoTeachers = (cid: string, uids: string[], names: Record<string, string>) => updateDoc(doc(db, "classes", cid), { coTeachers: uids.slice(0, 6), coNames: names });
 export async function getClass(id: string): Promise<SClass | null> { const d = await getDoc(doc(db, "classes", id)); return d.exists() ? ({ id: d.id, ...d.data() } as SClass) : null; }
 export const createClass = (c: Omit<SClass, "id" | "createdAt">) => addDoc(collection(db, "classes"), { ...c, createdAt: Date.now() });
 export const setClassActive = (id: string, active: boolean) => updateDoc(doc(db, "classes", id), { active });
@@ -33,9 +40,14 @@ export async function myClasses(uid: string): Promise<SClass[]> {
 
 /** Sessions of a class are normal live events with a classId, so the live room is reused. */
 export async function classSessions(cid: string): Promise<EventItem[]> { return (mapC(await getDocs(query(collection(db, "events"), where("classId", "==", cid), where("status", "==", "approved"), limit(100)))) as EventItem[]).sort((a, b) => a.startAt - b.startAt); }
-export function createSession(c: SClass, title: string, startAt: number, mins: number) {
-  return createEvent({ kind: "live", title, desc: `Class: ${c.title}`, startAt, endAt: startAt + mins * 60000, place: "", link: "", hostId: c.teacherId, hostName: c.teacherName, status: "approved", classId: c.id });
+export function createSession(c: SClass, title: string, startAt: number, mins: number, host?: { uid: string; name: string }) {
+  const h = host || { uid: c.teacherId, name: c.teacherName };
+  // the rest of the teaching team joins the session as co-scholars automatically
+  const team = [c.teacherId, ...(c.coTeachers || [])].filter((u) => u !== h.uid);
+  const names: Record<string, string> = {}; team.forEach((u) => { names[u] = u === c.teacherId ? c.teacherName : c.coNames?.[u] || "Scholar"; });
+  return createEvent({ kind: "live", title, desc: `Class: ${c.title}`, startAt, endAt: startAt + mins * 60000, place: "", link: "", hostId: h.uid, hostName: h.name, status: "approved", classId: c.id, ...(team.length ? { coHosts: team.slice(0, 6), coHostNames: names } : {}) });
 }
+
 
 /* ---------- attendance ---------- */
 /** Called when a student is inside the live room. First call marks them present, later calls keep "last seen" fresh. */

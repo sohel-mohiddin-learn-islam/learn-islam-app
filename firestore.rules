@@ -8,6 +8,12 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn() && request.auth.token.email == 'sohelsk9032899952@gmail.com' && request.auth.token.email_verified == true;
     }
+    // the class owner or one of the co-teachers (teaching team)
+    function isTeacherOf(c) {
+      return signedIn() && exists(/databases/$(database)/documents/classes/$(c))
+        && (get(/databases/$(database)/documents/classes/$(c)).data.teacherId == request.auth.uid
+            || request.auth.uid in get(/databases/$(database)/documents/classes/$(c)).data.get('coTeachers', []));
+    }
     function isScholar() { return signedIn() && exists(/databases/$(database)/documents/scholars/$(request.auth.uid)); }
 
     // Scholars chosen by the admin
@@ -58,7 +64,7 @@ service cloud.firestore {
                     && (request.resource.data.status == 'pending' || (request.resource.data.status == 'approved' && isScholar()))
                     // only scholars can set a price; a class session can only be created by that class's teacher
                     && (!('price' in request.resource.data) || isScholar())
-                    && (!('classId' in request.resource.data) || get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.teacherId == request.auth.uid);
+                    && (!('classId' in request.resource.data) || isTeacherOf(request.resource.data.classId));
       // the host may only add a recording link or switch the live flag on their own session
       allow update: if isAdmin() || (signedIn() && resource.data.hostId == request.auth.uid
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recordingUrl', 'liveNow', 'chatOff', 'coHosts', 'coHostNames']));
@@ -515,13 +521,13 @@ service cloud.firestore {
       allow delete: if signedIn() && (isAdmin() || resource.data.teacherId == request.auth.uid);
 
       match /students/{sid} {
-        allow read: if signedIn() && (sid == request.auth.uid || isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
+        allow read: if signedIn() && (sid == request.auth.uid || isAdmin() || isTeacherOf(cid));
         // a student can join a FREE class on their own; paid classes are joined by the payment server
         allow create: if isAdmin();
         allow create: if signedIn() && sid == request.auth.uid && request.resource.data.uid == request.auth.uid
                       && get(/databases/$(database)/documents/classes/$(cid)).data.get('fee', 0) == 0
                       && get(/databases/$(database)/documents/classes/$(cid)).data.get('active', true) == true;
-        allow delete: if signedIn() && (sid == request.auth.uid || isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
+        allow delete: if signedIn() && (sid == request.auth.uid || isAdmin() || isTeacherOf(cid));
       }
 
       // Ratings: only students of the class write their own; every signed-in person can read
@@ -537,38 +543,38 @@ service cloud.firestore {
 
       // Materials, announcements and replays: only the teacher writes; the class's students read
       match /materials/{mid} {
-        allow read: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid
+        allow read: if signedIn() && (isAdmin() || isTeacherOf(cid)
                       || exists(/databases/$(database)/documents/classes/$(cid)/students/$(request.auth.uid)));
-        allow write: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
+        allow write: if signedIn() && (isAdmin() || isTeacherOf(cid));
       }
 
       // Homework and recitation: the teacher writes tasks and marks; each student writes only their own answer until it is checked
       match /homework/{hid} {
-        allow read: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid
+        allow read: if signedIn() && (isAdmin() || isTeacherOf(cid)
                       || exists(/databases/$(database)/documents/classes/$(cid)/students/$(request.auth.uid)));
-        allow write: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
+        allow write: if signedIn() && (isAdmin() || isTeacherOf(cid));
         match /subs/{sid} {
-          allow read: if signedIn() && (sid == request.auth.uid || isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
+          allow read: if signedIn() && (sid == request.auth.uid || isAdmin() || isTeacherOf(cid));
           allow create: if signedIn() && sid == request.auth.uid && request.resource.data.uid == request.auth.uid
                         && exists(/databases/$(database)/documents/classes/$(cid)/students/$(request.auth.uid))
-                        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'audioUrl', 'submittedAt']);
+                        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'audioUrl', 'files', 'submittedAt']);
           allow update: if signedIn() && sid == request.auth.uid && resource.data.get('gradedAt', 0) == 0
-                        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'audioUrl', 'submittedAt']);
-          allow update: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid)
+                        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'audioUrl', 'files', 'submittedAt']);
+          allow update: if signedIn() && (isAdmin() || isTeacherOf(cid))
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marks', 'outOf', 'feedback', 'gradedAt']);
-          allow delete: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
+          allow delete: if signedIn() && (isAdmin() || isTeacherOf(cid));
         }
       }
 
       match /attendance/{aid} {
-        allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
+        allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin() || isTeacherOf(cid));
         // the student's own join marks them present (aid is eventId_uid)
         allow create: if signedIn() && request.resource.data.uid == request.auth.uid
                       && aid == request.resource.data.eventId + '_' + request.auth.uid
                       && exists(/databases/$(database)/documents/classes/$(cid)/students/$(request.auth.uid));
         allow update: if signedIn() && resource.data.uid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen', 'mins']);
         // the teacher can mark or unmark anyone by hand
-        allow create, update, delete: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/classes/$(cid)).data.teacherId == request.auth.uid);
+        allow create, update, delete: if signedIn() && (isAdmin() || isTeacherOf(cid));
       }
     }
 
@@ -576,7 +582,7 @@ service cloud.firestore {
     match /exams/{xid} {
       allow read: if signedIn() && (resource.data.status == 'published' || resource.data.teacherId == request.auth.uid || isAdmin());
       allow create: if isScholar() && request.resource.data.teacherId == request.auth.uid
-                    && (!('classId' in request.resource.data) || get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.teacherId == request.auth.uid);
+                    && (!('classId' in request.resource.data) || isTeacherOf(request.resource.data.classId));
       allow update, delete: if signedIn() && (isAdmin() || resource.data.teacherId == request.auth.uid);
 
       match /questions/{qid} {
@@ -620,7 +626,7 @@ service cloud.firestore {
                     && request.resource.data.studentName is string && request.resource.data.studentName.size() <= 80
                     && request.resource.data.courseName is string && request.resource.data.courseName.size() <= 120
                     && request.resource.data.schoolName is string && request.resource.data.schoolName.size() >= 3 && request.resource.data.schoolName.size() <= 80
-                    && get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.teacherId == request.auth.uid
+                    && isTeacherOf(request.resource.data.classId)
                     && exists(/databases/$(database)/documents/classes/$(request.resource.data.classId)/students/$(request.resource.data.studentUid));
       allow update: if signedIn() && (resource.data.scholarUid == request.auth.uid || isAdmin())
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked']);

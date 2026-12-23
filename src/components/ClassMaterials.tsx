@@ -4,7 +4,7 @@ import { addMaterial, classMaterials, deleteMaterial, notifyClass, pinMaterial, 
 import { uploadDocument } from "@/lib/posts";
 import type { SClass, Student } from "@/lib/school";
 
-const KINDS = [["announcement", "📣 Announcement"], ["note", "📝 Note"], ["file", "📎 File"], ["link", "🔗 Link"], ["replay", "▶ Replay"]] as const;
+const KINDS = [["announcement", "📣 Announcement"], ["note", "📝 Note"], ["file", "📎 Notes (PDF/photo)"], ["link", "🔗 Link"], ["replay", "▶ Replay"]] as const;
 const ICON: Record<string, string> = { announcement: "📣", note: "📝", file: "📎", link: "🔗", replay: "▶️" };
 const safeUrl = (u: string) => /^https?:\/\//i.test(u.trim());
 
@@ -47,7 +47,7 @@ export default function ClassMaterials({ c, teacher, me, stu }: { c: SClass; tea
               {teacher && <div className="flex flex-col gap-1 text-[11px] text-white/45 shrink-0"><button onClick={async () => { await pinMaterial(c.id, m.id, !m.pinned).catch(() => {}); load(); }} className="underline">{m.pinned ? "Unpin" : "Pin"}</button><button onClick={async () => { if (confirm("Delete this?")) { await deleteMaterial(c.id, m.id).catch(() => {}); load(); } }} className="underline">Delete</button></div>}
             </div>
           </div>))}
-        {teacher && !open && <button onClick={() => setOpen(true)} className="w-full mt-2 rounded-2xl bg-white/10 py-2.5 text-sm font-semibold">+ Add for students</button>}
+        {teacher && !open && <button onClick={() => { setF({ ...f, kind: "file" }); setOpen(true); }} className="w-full mt-2 rounded-2xl bg-emerald-400 text-black py-2.5 text-sm font-bold">📤 Upload your notes here for students</button>}
         {teacher && open && <div className="mt-3 rounded-2xl bg-white/5 p-3 space-y-2">
           <div className="flex flex-wrap gap-1.5">{KINDS.map(([k, l]) => <button key={k} onClick={() => setF({ ...f, kind: k })} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${f.kind === k ? "bg-white text-black" : "bg-white/10"}`}>{l}</button>)}</div>
           <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} maxLength={120} placeholder={f.kind === "replay" ? "Which session? (e.g. Lesson 3 replay)" : "Title"} className={inputCls} />

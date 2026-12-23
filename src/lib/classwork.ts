@@ -4,8 +4,9 @@ import { pushTo } from "./notifications";
 import type { SClass, Student } from "./school";
 
 /* ---------- Homework and recitation ---------- */
-export type Homework = { id: string; title: string; desc: string; kind: "text" | "audio" | "both"; dueAt: number; outOf: number; createdAt: number; teacherId: string };
-export type Sub = { id: string; uid: string; name: string; text?: string; audioUrl?: string; submittedAt: number; marks?: number; outOf?: number; feedback?: string; gradedAt?: number };
+export type Homework = { id: string; title: string; desc: string; kind: "text" | "audio" | "both" | "files"; dueAt: number; outOf: number; createdAt: number; teacherId: string };
+export type HwFile = { url: string; name: string; type: "image" | "pdf" };
+export type Sub = { id: string; uid: string; name: string; text?: string; audioUrl?: string; files?: HwFile[]; submittedAt: number; marks?: number; outOf?: number; feedback?: string; gradedAt?: number };
 const hwCol = (cid: string) => collection(db, "classes", cid, "homework");
 const mapD = (s: any) => s.docs.map((d: any) => ({ id: d.id, ...d.data() }));
 
@@ -15,8 +16,8 @@ export async function getHomework(cid: string, hid: string): Promise<Homework | 
 export const deleteHomework = (cid: string, hid: string) => deleteDoc(doc(db, "classes", cid, "homework", hid));
 export async function mySub(cid: string, hid: string, uid: string): Promise<Sub | null> { try { const d = await getDoc(doc(db, "classes", cid, "homework", hid, "subs", uid)); return d.exists() ? ({ id: d.id, ...d.data() } as Sub) : null; } catch { return null; } }
 export async function allSubs(cid: string, hid: string): Promise<Sub[]> { return (mapD(await getDocs(query(collection(db, "classes", cid, "homework", hid, "subs"), limit(500)))) as Sub[]).sort((a, b) => a.submittedAt - b.submittedAt); }
-export const submitHomework = (cid: string, hid: string, u: { uid: string; name: string }, v: { text?: string; audioUrl?: string }) =>
-  setDoc(doc(db, "classes", cid, "homework", hid, "subs", u.uid), { uid: u.uid, name: u.name.slice(0, 80), submittedAt: Date.now(), ...(v.text?.trim() ? { text: v.text.trim().slice(0, 4000) } : {}), ...(v.audioUrl ? { audioUrl: v.audioUrl } : {}) });
+export const submitHomework = (cid: string, hid: string, u: { uid: string; name: string }, v: { text?: string; audioUrl?: string; files?: HwFile[] }) =>
+  setDoc(doc(db, "classes", cid, "homework", hid, "subs", u.uid), { uid: u.uid, name: u.name.slice(0, 80), submittedAt: Date.now(), ...(v.text?.trim() ? { text: v.text.trim().slice(0, 4000) } : {}), ...(v.audioUrl ? { audioUrl: v.audioUrl } : {}), ...(v.files?.length ? { files: v.files.slice(0, 4).map((x) => ({ url: x.url, name: x.name.slice(0, 80), type: x.type })) } : {}) });
 export async function gradeSub(cid: string, hid: string, s: Sub, marks: number, outOf: number, feedback: string, title: string) {
   await updateDoc(doc(db, "classes", cid, "homework", hid, "subs", s.uid), { marks, outOf, feedback: feedback.trim().slice(0, 500), gradedAt: Date.now() });
   pushTo(s.uid, "📝 Homework checked", `Your teacher checked "${title}": ${marks}/${outOf}.`, `/school/homework/${cid}/${hid}`).catch(() => {});

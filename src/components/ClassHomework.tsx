@@ -4,7 +4,7 @@ import { Btn, Card, inputCls } from "@/components/Shell";
 import { classHomework, createHomework, mySub, notifyClass, type Homework, type Sub } from "@/lib/classwork";
 import type { SClass, Student } from "@/lib/school";
 
-const KINDS = [["text", "✍️ Write"], ["audio", "🎙️ Voice"], ["both", "✍️+🎙️ Both"]] as const;
+const KINDS = [["text", "✍️ Write"], ["audio", "🎙️ Voice"], ["both", "✍️+🎙️ Both"], ["files", "📷 Photo/PDF"]] as const;
 const dstr = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 /** Homework and recitation tasks for one class. */

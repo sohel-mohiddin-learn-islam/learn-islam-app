@@ -17,7 +17,7 @@ export default function SchoolAttendance() {
   useEffect(() => { getClass(cid).then(setC); getEvent(eid).then(setE).catch(() => {}); classStudents(cid).then(setStu).catch(() => setErr("Could not load students.")); }, [cid, eid]);
   useEffect(() => watchAttendance(cid, eid, setAtt, () => setErr("Could not read attendance. Are the Firestore rules published?")), [cid, eid]);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 20000); return () => clearInterval(t); }, []);
-  if (!user || (c && c.teacherId !== user.uid)) return <Shell title="Attendance"><Card><p>Only the class teacher can see attendance.</p></Card></Shell>;
+  if (!user || (c && c.teacherId !== user.uid && !c.coTeachers?.includes(user.uid))) return <Shell title="Attendance"><Card><p>Only the class teacher can see attendance.</p></Card></Shell>;
   const by = new Map(att.map((a) => [a.uid, a]));
   const present = stu.filter((s) => by.has(s.uid)), absent = stu.filter((s) => !by.has(s.uid));
   const now = Date.now(), inClass = (a?: Attend) => !!a && now - a.lastSeen < 210000;
