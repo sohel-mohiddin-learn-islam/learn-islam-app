@@ -14,6 +14,16 @@ service cloud.firestore {
         && (get(/databases/$(database)/documents/classes/$(c)).data.teacherId == request.auth.uid
             || request.auth.uid in get(/databases/$(database)/documents/classes/$(c)).data.get('coTeachers', []));
     }
+    // files must come from our own Cloudinary account (stops tracking links / fake files)
+    function cloudUrl(u) { return u is string && u.matches('https://res.cloudinary.com/mpyzgv8c/.*'); }
+    function cloudList(l) {
+      return l is list && l.size() <= 4
+        && (l.size() < 1 || cloudUrl(l[0])) && (l.size() < 2 || cloudUrl(l[1])) && (l.size() < 3 || cloudUrl(l[2])) && (l.size() < 4 || cloudUrl(l[3]));
+    }
+    function cloudFiles(l) {
+      return l is list && l.size() <= 4
+        && (l.size() < 1 || cloudUrl(l[0].url)) && (l.size() < 2 || cloudUrl(l[1].url)) && (l.size() < 3 || cloudUrl(l[2].url)) && (l.size() < 4 || cloudUrl(l[3].url));
+    }
     function isScholar() { return signedIn() && exists(/databases/$(database)/documents/scholars/$(request.auth.uid)); }
 
     // Scholars chosen by the admin
@@ -79,10 +89,23 @@ service cloud.firestore {
         allow create, update, delete: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/events/$(evid)).data.hostId == request.auth.uid);
       }
 
+      // People the host muted or removed: they cannot chat, ask or rejoin
+      match /bans/{buid} {
+        allow read: if signedIn() && (buid == request.auth.uid || isAdmin() || get(/databases/$(database)/documents/events/$(evid)).data.hostId == request.auth.uid);
+        allow create, update: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/events/$(evid)).data.hostId == request.auth.uid)
+                      && request.resource.data.keys().hasOnly(['uid', 'name', 'at']);
+        allow delete: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/events/$(evid)).data.hostId == request.auth.uid);
+      }
+
       // Live chat and reactions (the host can switch chat off or delete messages)
       match /chat/{mid} {
         allow read: if signedIn();
         allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+                      && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'kind', 'createdAt'])
+                      && request.resource.data.text is string && request.resource.data.text.size() <= 300
+                      && request.resource.data.name is string && request.resource.data.name.size() <= 60
+                      && request.resource.data.kind in ['msg', 'react']
+                      && !exists(/databases/$(database)/documents/events/$(evid)/bans/$(request.auth.uid))
                       && (get(/databases/$(database)/documents/events/$(evid)).data.get('chatOff', false) == false
                           || get(/databases/$(database)/documents/events/$(evid)).data.hostId == request.auth.uid);
         allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin()
@@ -110,7 +133,9 @@ service cloud.firestore {
       // Questions from the audience; the host (scholar) writes a clear answer under each one
       match /qa/{qid} {
         allow read: if signedIn();
-        allow create: if signedIn() && request.resource.data.uid == request.auth.uid && !('answer' in request.resource.data);
+        allow create: if signedIn() && request.resource.data.uid == request.auth.uid && !('answer' in request.resource.data)
+                      && request.resource.data.text is string && request.resource.data.text.size() <= 300 && request.resource.data.name.size() <= 60
+                      && !exists(/databases/$(database)/documents/events/$(evid)/bans/$(request.auth.uid));
         allow update: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/events/$(evid)).data.hostId == request.auth.uid)
                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer', 'answeredBy', 'answeredAt']);
         allow delete: if signedIn() && (isAdmin() || resource.data.uid == request.auth.uid
@@ -557,9 +582,13 @@ service cloud.firestore {
           allow read: if signedIn() && (sid == request.auth.uid || isAdmin() || isTeacherOf(cid));
           allow create: if signedIn() && sid == request.auth.uid && request.resource.data.uid == request.auth.uid
                         && exists(/databases/$(database)/documents/classes/$(cid)/students/$(request.auth.uid))
-                        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'audioUrl', 'files', 'submittedAt']);
+                        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'audioUrl', 'files', 'submittedAt'])
+                        && (!('audioUrl' in request.resource.data) || cloudUrl(request.resource.data.audioUrl))
+                        && (!('files' in request.resource.data) || cloudFiles(request.resource.data.files));
           allow update: if signedIn() && sid == request.auth.uid && resource.data.get('gradedAt', 0) == 0
-                        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'audioUrl', 'files', 'submittedAt']);
+                        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'audioUrl', 'files', 'submittedAt'])
+                        && (!('audioUrl' in request.resource.data) || cloudUrl(request.resource.data.audioUrl))
+                        && (!('files' in request.resource.data) || cloudFiles(request.resource.data.files));
           allow update: if signedIn() && (isAdmin() || isTeacherOf(cid))
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marks', 'outOf', 'feedback', 'gradedAt']);
           allow delete: if signedIn() && (isAdmin() || isTeacherOf(cid));
@@ -636,6 +665,10 @@ service cloud.firestore {
     // Digital books: a paid book's file link sits in a private document
     // ===== Shop =====
     function approvedSeller(u) { return exists(/databases/$(database)/documents/sellers/$(u)) && get(/databases/$(database)/documents/sellers/$(u)).data.status == 'approved'; }
+    match /shopBans/{bid} {
+      allow read: if signedIn() && (bid == request.auth.uid || isAdmin());
+      allow write: if isAdmin();
+    }
     match /shopConfig/{cid} {
       allow read: if signedIn();
       allow write: if isAdmin();
@@ -652,11 +685,11 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.sellerId == request.auth.uid && approvedSeller(request.auth.uid) && request.resource.data.status == 'active'
                     && request.resource.data.price is int && request.resource.data.price >= 1
-                    && request.resource.data.title is string && request.resource.data.title.size() >= 3 && request.resource.data.title.size() <= 100 && request.resource.data.desc.size() <= 1500 && request.resource.data.images.size() >= 1 && request.resource.data.images.size() <= 4 && request.resource.data.delivery is int && request.resource.data.delivery >= 0 && request.resource.data.delivery <= 5000 && request.resource.data.price <= 500000;
+                    && request.resource.data.title is string && request.resource.data.title.size() >= 3 && request.resource.data.title.size() <= 100 && request.resource.data.desc.size() <= 1500 && request.resource.data.images.size() >= 1 && cloudList(request.resource.data.images) && request.resource.data.delivery is int && request.resource.data.delivery >= 0 && request.resource.data.delivery <= 5000 && request.resource.data.price <= 500000;
       allow update: if isAdmin() || (signedIn() && resource.data.sellerId == request.auth.uid && resource.data.status != 'removed' && approvedSeller(request.auth.uid)
                     && request.resource.data.sellerId == resource.data.sellerId && request.resource.data.status in ['active','hidden']
                     && request.resource.data.price is int && request.resource.data.price >= 1
-                    && request.resource.data.title is string && request.resource.data.title.size() >= 3 && request.resource.data.title.size() <= 100 && request.resource.data.desc.size() <= 1500 && request.resource.data.images.size() >= 1 && request.resource.data.images.size() <= 4 && request.resource.data.delivery is int && request.resource.data.delivery >= 0 && request.resource.data.delivery <= 5000 && request.resource.data.price <= 500000);
+                    && request.resource.data.title is string && request.resource.data.title.size() >= 3 && request.resource.data.title.size() <= 100 && request.resource.data.desc.size() <= 1500 && request.resource.data.images.size() >= 1 && cloudList(request.resource.data.images) && request.resource.data.delivery is int && request.resource.data.delivery >= 0 && request.resource.data.delivery <= 5000 && request.resource.data.price <= 500000);
       allow delete: if isAdmin() || (signedIn() && resource.data.sellerId == request.auth.uid);
     }
     match /orders/{oid} {
@@ -669,6 +702,7 @@ service cloud.firestore {
                     && get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.cod == true
                     && get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.sellerId == request.resource.data.sellerId
                     && request.resource.data.sellerId != request.auth.uid && approvedSeller(request.resource.data.sellerId)
+                    && !exists(/databases/$(database)/documents/shopBans/$(request.auth.uid))
                     && request.resource.data.unit == get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.price
                     && request.resource.data.delivery == get(/databases/$(database)/documents/products/$(request.resource.data.productId)).data.delivery
                     && request.resource.data.total == request.resource.data.unit * request.resource.data.qty + request.resource.data.delivery

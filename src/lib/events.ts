@@ -1,6 +1,6 @@
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, query, setDoc, updateDoc, where } from "firebase/firestore";
 import { db } from "./firebase";
-import { guardSend } from "./safety";
+import { guardSend, hasContactInfo } from "./safety";
 import { authedPost } from "./ads";
 import { pushTo } from "./notifications";
 
@@ -23,7 +23,7 @@ export async function getPrivateMedia(id: string): Promise<{ link?: string; reco
 /* ---------- Q&A inside a session ---------- */
 export type QA = { id: string; uid: string; name: string; text: string; createdAt: number; answer?: string; answeredBy?: string; answeredAt?: number };
 export async function getQA(eventId: string): Promise<QA[]> { return (await getDocs(query(collection(db, "events", eventId, "qa"), limit(200)))).docs.map((d) => ({ id: d.id, ...d.data() }) as QA).sort((a, b) => a.createdAt - b.createdAt); }
-export const askInSession = (eventId: string, uid: string, name: string, text: string) => { guardSend("qa", text, 3, 60000); return addDoc(collection(db, "events", eventId, "qa"), { uid, name, text: text.trim().slice(0, 300), createdAt: Date.now() }); };
+export const askInSession = (eventId: string, uid: string, name: string, text: string) => { guardSend("qa", text, 3, 60000); if (hasContactInfo(text)) throw new Error("Please do not share links, phone numbers or payment details. It is for your safety."); return addDoc(collection(db, "events", eventId, "qa"), { uid, name, text: text.trim().slice(0, 300), createdAt: Date.now() }); };
 export const answerInSession = (eventId: string, qid: string, answer: string, by: string) => updateDoc(doc(db, "events", eventId, "qa", qid), { answer: answer.trim().slice(0, 1500), answeredBy: by, answeredAt: Date.now() });
 export const deleteQA = (eventId: string, qid: string) => deleteDoc(doc(db, "events", eventId, "qa", qid));
 export async function myEvents(uid: string) { return mapE(await getDocs(query(collection(db, "events"), where("hostId", "==", uid), limit(30)))).sort((a, b) => b.createdAt - a.createdAt); }
@@ -115,6 +115,12 @@ export const sendChat = (eventId: string, uid: string, name: string, text: strin
   if (kind === "msg") chatSlow ? guardSend("lchat", text, 1, 12000) : guardSend("lchat", text, 6, 15000);
   return addDoc(collection(db, "events", eventId, "chat"), { uid, name, text: text.trim().slice(0, 300), kind, createdAt: Date.now() });
 };
+export type Ban = { uid: string; name: string; at: number };
+export const banFromSession = (eventId: string, uid: string, name: string) => setDoc(doc(db, "events", eventId, "bans", uid), { uid, name: name.slice(0, 60), at: Date.now() });
+export const unbanFromSession = (eventId: string, uid: string) => deleteDoc(doc(db, "events", eventId, "bans", uid));
+export const isBanned = async (eventId: string, uid: string) => { try { return (await getDoc(doc(db, "events", eventId, "bans", uid))).exists(); } catch { return false; } };
+export async function sessionBans(eventId: string): Promise<Ban[]> { try { return (await getDocs(collection(db, "events", eventId, "bans"))).docs.map((d) => d.data() as Ban); } catch { return []; } }
+export const kickFromLive = (eventId: string, who: string) => authedPost("/live/kick", { eventId, who });
 export const deleteChat = (eventId: string, id: string) => deleteDoc(doc(db, "events", eventId, "chat", id));
 export const raiseHand = (eventId: string, uid: string, name: string) => setDoc(doc(db, "events", eventId, "hands", uid), { uid, name, at: Date.now() });
 export const lowerHand = (eventId: string, uid: string) => deleteDoc(doc(db, "events", eventId, "hands", uid));

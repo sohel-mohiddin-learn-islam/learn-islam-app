@@ -62,7 +62,11 @@ export async function allOrders(): Promise<Order[]> { return (mapD(await getDocs
 
 export async function placeCod(u: { uid: string; name: string }, p: Product, qty: number, phone: string, address: string) {
   const o = { buyerId: u.uid, buyerName: u.name, buyerPhone: phone, address, sellerId: p.sellerId, shopName: p.shopName, productId: p.id, title: p.title, image: p.images[0] || "", qty, unit: p.price, delivery: p.delivery, total: p.price * qty + p.delivery, method: "cod", status: "placed", feePct: 0, sellerAmount: 0, createdAt: Date.now() };
-  const r = await addDoc(collection(db, "orders"), o);
+  // one cash-on-delivery order per product per day for each buyer (stops order spam against a seller)
+  const day = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const oid = `${u.uid}_${p.id}_${day}`;
+  try { await setDoc(doc(db, "orders", oid), o); } catch { throw new Error("You already ordered this product today, or you cannot order right now. See My orders."); }
+  const r = { id: oid };
   pushTo(p.sellerId, "🛍️ New order", `${u.name} ordered ${qty} × ${p.title} (cash on delivery).`, "/shop/sell").catch(() => {});
   return r.id;
 }
@@ -122,3 +126,8 @@ export async function allShopPayouts(): Promise<ShopPayout[]> { return (mapD(awa
 export const requestShopPayout = (p: Omit<ShopPayout, "id" | "status" | "createdAt">) => addDoc(collection(db, "shopPayouts"), { ...p, status: "pending", createdAt: Date.now() });
 export const setShopPayout = (id: string, status: "paid" | "rejected", note = "") => updateDoc(doc(db, "shopPayouts", id), { status, note });
 export const balanceShop = (orders: Order[], pays: ShopPayout[]) => earned(orders) - pays.filter((p) => p.status !== "rejected").reduce((a, p) => a + p.amount, 0);
+
+/* ---------- banned buyers ---------- */
+export const banBuyer = (uid: string, name: string, reason: string) => setDoc(doc(db, "shopBans", uid), { uid, name, reason: reason.slice(0, 200), at: Date.now() });
+export const unbanBuyer = (uid: string) => deleteDoc(doc(db, "shopBans", uid));
+export async function shopBans(): Promise<{ uid: string; name: string; reason: string }[]> { try { return (await getDocs(query(collection(db, "shopBans"), limit(200)))).docs.map((d) => d.data() as any); } catch { return []; } }

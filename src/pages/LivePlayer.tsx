@@ -4,7 +4,7 @@ import Shell, { Btn, Card } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
 import { authedPost } from "@/lib/ads";
 import { markPresent } from "@/lib/school";
-import { getEvent, getScholars, grantSpeak, setCoHosts, type Scholar, notifyFollowers, lowerHand, raiseHand, sendChat, setChatOff, setChatSlow, setLiveNow, type EventItem } from "@/lib/events";
+import { getEvent, getScholars, grantSpeak, setCoHosts, type Scholar, notifyFollowers, lowerHand, raiseHand, sendChat, setChatOff, setChatSlow, banFromSession, unbanFromSession, isBanned, sessionBans, kickFromLive, type Ban, setLiveNow, type EventItem } from "@/lib/events";
 import { shareContent } from "@/lib/share";
 import TipSheet from "@/components/TipSheet";
 import { ChatTab, HandsTab, PollTab, useLiveData } from "@/components/LiveExtras";
@@ -24,7 +24,7 @@ export default function LivePlayer() {
   const [ev, setEv] = useState<EventItem | null | undefined>(undefined);
   const [state, setState] = useState<"idle" | "connecting" | "live" | "waiting" | "ended">("idle");
   const [err, setErr] = useState(""), [viewers, setViewers] = useState(0), [mic, setMic] = useState(true), [cam, setCam] = useState(true), [front, setFront] = useState(true);
-  const [big, setBig] = useState(false), [tab, setTab] = useState<"chat" | "qa" | "hands" | "poll" | "people">("chat"), [people, setPeople] = useState<string[]>([]), [floats, setFloats] = useState<{ k: number; e: string; x: number }[]>([]), [chatOff, setChatOffS] = useState(false);
+  const [big, setBig] = useState(false), [tab, setTab] = useState<"chat" | "qa" | "hands" | "poll" | "people">("chat"), [people, setPeople] = useState<string[]>([]), [peopleIds, setPeopleIds] = useState<{ id: string; name: string }[]>([]), [bans, setBans] = useState<Ban[]>([]), [floats, setFloats] = useState<{ k: number; e: string; x: number }[]>([]), [chatOff, setChatOffS] = useState(false);
   const [canSpeak, setCanSpeak] = useState(false), [speaking, setSpeaking] = useState(false), [speakers, setSpeakers] = useState<string[]>([]), [cams, setCams] = useState<string[]>([]), [canCam, setCanCam] = useState(false), [camOn, setCamOn] = useState(false), [names, setNames] = useState<Record<string, string>>({});
   const [scholars, setScholars] = useState<Scholar[]>([]), [showCo, setShowCo] = useState(false);
   const lastReact = useRef(0), wake = useRef<any>(null);
@@ -73,6 +73,7 @@ export default function LivePlayer() {
   const join = async (publish: boolean) => {
     setErr(""); setState("connecting");
     try {
+      if (!host && !cohost && user && await isBanned(id, user.uid)) { setState("idle"); setErr("The host removed you from this session."); return; }
       const { token, url } = await authedPost("/live/token", { eventId: id, publish });
       if (!token || !url) throw new Error("NOTOKEN");
       const lk = (lkRef.current = await import("livekit-client"));
@@ -82,7 +83,7 @@ export default function LivePlayer() {
         publishDefaults: { simulcast: true, videoSimulcastLayers: [lk.VideoPresets.h360, lk.VideoPresets.h216], videoEncoding: { maxBitrate: 1_400_000, maxFramerate: 30 }, dtx: true, red: true },
       });
       roomRef.current = room;
-      const count = () => { setViewers(Math.max(0, room.numParticipants - 1)); setPeople(Array.from(room.remoteParticipants.values()).map((p: any) => p.name || "User")); setNames(Object.fromEntries(Array.from(room.remoteParticipants.values()).map((p: any) => [p.identity, p.name || "User"]))); setSpeakers((s) => s.filter((x) => room.remoteParticipants.has(x))); };
+      const count = () => { setViewers(Math.max(0, room.numParticipants - 1)); setPeople(Array.from(room.remoteParticipants.values()).map((p: any) => p.name || "User")); setPeopleIds(Array.from(room.remoteParticipants.values()).slice(0, 300).map((p: any) => ({ id: p.identity, name: p.name || "User" }))); setNames(Object.fromEntries(Array.from(room.remoteParticipants.values()).map((p: any) => [p.identity, p.name || "User"]))); setSpeakers((s) => s.filter((x) => room.remoteParticipants.has(x))); };
       try { wake.current = await (navigator as any).wakeLock?.request("screen"); } catch { /* */ }
       // with hundreds of students joining at once, update the list at most every 1.5 s (otherwise the phone freezes)
       let ct: any = null; const countSoon = () => { if (!ct) ct = setTimeout(() => { ct = null; count(); }, 1500); };
@@ -146,6 +147,13 @@ export default function LivePlayer() {
     if (allow && video && !cams.includes(who) && cams.length >= 4) return setErr("Up to 4 students can use the camera together. Take one back first.");
     try { await grantSpeak(id, who, allow, video); if (allow) lowerHand(id, who).catch(() => {}); setSpeakers((s) => (allow ? Array.from(new Set([...s, who])) : s.filter((x) => x !== who))); setCams((c) => (allow && video ? Array.from(new Set([...c, who])) : c.filter((x) => x !== who))); }
     catch (e: any) { setErr(/not found|not in/i.test(String(e?.message)) ? "That person is not in the live session right now." : String(e?.message || "Could not change the mic. Is the Worker updated?")); }
+  };
+  const refreshBans = () => { if (host) sessionBans(id).then(setBans); };
+  useEffect(() => { if (host && tab === "people") refreshBans(); }, [host, tab]);
+  const mute = async (who: string, name: string) => { setErr(""); try { await banFromSession(id, who, name); setBans((b) => [...b.filter((x) => x.uid !== who), { uid: who, name, at: Date.now() }]); } catch { setErr("Could not mute."); } };
+  const remove = async (who: string, name: string) => {
+    if (!confirm(`Remove ${name} from this session? They will not be able to chat or join again.`)) return;
+    setErr(""); try { await banFromSession(id, who, name); await kickFromLive(id, who).catch(() => setErr("Muted in chat. Removing from the video needs the Worker update (liveKick).")); setBans((b) => [...b.filter((x) => x.uid !== who), { uid: who, name, at: Date.now() }]); } catch { setErr("Could not remove."); }
   };
   const toggleStudentCam = async () => {
     const lp = roomRef.current?.localParticipant; if (!lp) return;
@@ -225,7 +233,8 @@ export default function LivePlayer() {
         {tab === "qa" && <QABox e={ev} past={false} />}
         {tab === "hands" && <HandsTab eventId={id} data={data} host={host} speakers={speakers} cams={cams} names={names} onGrant={grant} />}
         {tab === "poll" && <PollTab eventId={id} data={data} uid={uid} host={host} />}
-        {tab === "people" && <div className="text-sm">{running ? <><p className="py-1">🎙️ {ev.hostName} <span className="text-white/45">(host)</span></p>{Object.entries(ev.coHostNames || {}).map(([k, n]) => <p key={k} className="py-1">🎙️ {n} <span className="text-white/45">(co-scholar)</span></p>)}{people.filter((n) => n !== ev.hostName && !Object.values(ev.coHostNames || {}).includes(n)).map((n, i) => <p key={i} className="py-1">👤 {n}</p>)}{people.length === 0 && <p className="text-xs text-white/45">Nobody else has joined yet.</p>}</> : <p className="text-xs text-white/45">Join the session to see who is here.</p>}</div>}
+        {tab === "people" && <div className="text-sm">{running ? <><p className="py-1">🎙️ {ev.hostName} <span className="text-white/45">(host)</span></p>{Object.entries(ev.coHostNames || {}).map(([k, n]) => <p key={k} className="py-1">🎙️ {n} <span className="text-white/45">(co-scholar)</span></p>)}{peopleIds.filter((x) => x.id !== ev.hostId && !(ev.coHosts || []).includes(x.id)).map((x) => <p key={x.id} className="py-1 flex items-center gap-2">👤 <span className="flex-1 truncate">{x.name}{bans.some((b) => b.uid === x.id) && <span className="text-amber-300 text-xs"> · muted</span>}</span>{host && <><button onClick={() => mute(x.id, x.name)} className="text-xs rounded-full bg-white/10 px-2.5 py-1">🔇 Mute chat</button><button onClick={() => remove(x.id, x.name)} className="text-xs rounded-full bg-red-500/30 px-2.5 py-1">🚪 Remove</button></>}</p>)}
+        {host && bans.length > 0 && <div className="mt-3 border-t border-white/10 pt-2"><p className="text-xs text-white/50 mb-1">Muted / removed</p>{bans.map((b) => <p key={b.uid} className="py-1 flex items-center gap-2 text-white/70"><span className="flex-1 truncate">{b.name}</span><button onClick={async () => { await unbanFromSession(id, b.uid).catch(() => {}); refreshBans(); }} className="text-xs rounded-full bg-emerald-400/80 text-black px-2.5 py-1">Allow again</button></p>)}</div>}{people.length === 0 && <p className="text-xs text-white/45">Nobody else has joined yet.</p>}</> : <p className="text-xs text-white/45">Join the session to see who is here.</p>}</div>}
       </Card>
       <button onClick={() => go("/events")} className="block mx-auto text-xs underline text-white/40 mt-3">All events</button>
     </Shell>

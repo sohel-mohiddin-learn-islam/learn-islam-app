@@ -14,3 +14,12 @@ export function guardSend(key: string, text: string, n = 8, ms = 20000) {
   if (a.length >= n) throw new Error("You are sending too fast. Please wait a few seconds.");
   a.push(now);
 }
+
+/** Links, phone numbers, emails and chat-app names. Students may not post them in live rooms (scam and spam protection). */
+export function hasContactInfo(text: string): boolean {
+  const t = text.toLowerCase();
+  if (/(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|in|net|org|me|io|co|app|link|xyz|ly|pk)\b)/.test(t)) return true;
+  if (/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/.test(t)) return true;
+  if (/(whats\s*app|telegram|t\.me|wa\.me|signal|insta(gram)?\s*id|gpay|phonepe|paytm|upi)/.test(t)) return true;
+  return (t.replace(/[\s.\-()+]/g, "").match(/\d{7,}/) || []).length > 0;
+}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { collection, limit, onSnapshot, orderBy, query } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { inputCls } from "@/components/Shell";
+import { hasContactInfo } from "@/lib/safety";
 import { closePoll, createPoll, deleteChat, lowerHand, sendChat, votePoll, type ChatMsg, type Poll } from "@/lib/events";
 
 export type LiveData = { chat: ChatMsg[]; hands: { uid: string; name: string; at: number }[]; poll: Poll | null; votes: Record<string, number> };
@@ -31,7 +32,7 @@ export function ChatTab({ eventId, data, uid, name, host, chatOff }: { eventId: 
   const [t, setT] = useState(""), [err, setErr] = useState(""), end = useRef<HTMLDivElement>(null);
   const msgs = data.chat.filter((m) => m.kind === "msg");
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [msgs.length]);
-  const send = async () => { if (!t.trim()) return; setErr(""); try { await sendChat(eventId, uid, name, t); setT(""); } catch (e: any) { setErr(e?.message?.startsWith("Please") || e?.message?.startsWith("You are") ? e.message : "Could not send."); } };
+  const send = async () => { if (!t.trim()) return; setErr(""); try { if (!host && hasContactInfo(t)) throw new Error("Please do not share links, phone numbers or payment details in the live chat. It is for your safety."); await sendChat(eventId, uid, name, t); setT(""); } catch (e: any) { setErr(e?.message?.startsWith("Please") || e?.message?.startsWith("You are") ? e.message : "Could not send."); } };
   return (
     <div>
       <div className="max-h-56 overflow-y-auto space-y-1.5 mb-2">
