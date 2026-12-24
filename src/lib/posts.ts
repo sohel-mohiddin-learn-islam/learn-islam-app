@@ -210,6 +210,8 @@ export type PostExtra = {
   overlayText?: string;
   overlayPos?: "top" | "middle" | "bottom";
   sensitive?: boolean;
+  subs?: { t: number; x: string }[];
+  pinnedCommentId?: string;
 };
 
 const fsValue = (v: any): any => {

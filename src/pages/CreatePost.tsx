@@ -7,6 +7,7 @@ import { createPost, uploadThumbnail, uploadVideo } from "@/lib/posts";
 import { reportNaat } from "@/lib/naatReports";
 import { getNaats, searchUsers, type Naat } from "@/lib/storyTools";
 import { addStory } from "@/lib/stories";
+import { deleteDraft, listDrafts, saveDraft, type ReelDraft } from "@/lib/reelDrafts";
 
 // defined outside the page so typing in it does not lose focus
 const Field = (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} className="w-full rounded-xl bg-white/[0.06] border border-white/10 focus:border-emerald-400/70 px-4 py-3 text-white placeholder:text-white/35 outline-none transition mb-3 [color-scheme:dark]" />;
@@ -48,6 +49,21 @@ export default function CreatePost() {
   const [music, setMusic] = useState<{ title: string; url: string } | null>(null);
   const [naats, setNaats] = useState<Naat[] | null>(null);
   const [playing, setPlaying] = useState("");
+  const [subs, setSubs] = useState<{ t: number; x: string }[]>([]);
+  const [subT, setSubT] = useState(""), [subX, setSubX] = useState("");
+  const [drafts, setDrafts] = useState<ReelDraft[]>([]);
+  const [draftId, setDraftId] = useState("");
+  const [note, setNote] = useState("");
+  const pendingTrim = useRef<{ s: number; e: number } | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    listDrafts(user.uid).then(setDrafts);
+    // "Use this sound" from the sound page
+    try {
+      const raw = sessionStorage.getItem("li_use_naat");
+      if (raw) { sessionStorage.removeItem("li_use_naat"); const n = JSON.parse(raw); if (n?.url && n?.title) setMusic({ title: String(n.title), url: String(n.url) }); }
+    } catch { /* ignore */ }
+  }, [user?.uid]);
   const prevAudio = useRef<HTMLAudioElement | null>(null);
   const playNaat = (n: Naat) => {
     prevAudio.current?.pause();
@@ -161,6 +177,49 @@ export default function CreatePost() {
     }
   };
 
+  const addSub = () => {
+    const t = Math.round(parseFloat(subT.replace(",", ".")) * 10);
+    if (!subX.trim() || !isFinite(t) || t < 0) { setError("Write the subtitle text and the second it should appear at."); return; }
+    if (subs.length >= 40) { setError("You can add up to 40 subtitle lines."); return; }
+    setError("");
+    setSubs([...subs, { t, x: subX.trim().slice(0, 80) }].sort((a, b) => a.t - b.t));
+    setSubX("");
+  };
+
+  const restoreDraft = (d: ReelDraft) => {
+    const f = d.form || {};
+    const vf = new File([d.file], d.fileName || "draft.mp4", { type: d.file.type || "video/mp4" });
+    setFile(vf);
+    setPreview(URL.createObjectURL(vf));
+    if (d.thumb) setThumb(d.thumb);
+    setCaption(f.caption || ""); setLocation_(f.location || ""); setLink(f.link || ""); setAudioName(f.audioName || "");
+    setAiLabel(!!f.aiLabel); setAudience(f.audience === "followers" ? "followers" : "everyone");
+    setHideLikes(!!f.hideLikes); setHideShares(!!f.hideShares); setCommentsOff(!!f.commentsOff);
+    setOverlayText(f.overlayText || ""); setOverlayPos(f.overlayPos || "bottom"); setSensitive(!!f.sensitive);
+    setTagged(Array.isArray(f.tagged) ? f.tagged : []); setMusic(f.music || null); setSubs(Array.isArray(f.subs) ? f.subs : []);
+    pendingTrim.current = { s: f.trimS || 0, e: f.trimE || 99999 };
+    setDraftId(d.id); setError("");
+  };
+
+  const handleSaveDraft = async () => {
+    if (!file || !user) return;
+    try {
+      const id = draftId || `d${Date.now()}`;
+      const ok = await saveDraft(user.uid, {
+        id, savedAt: Date.now(), file, fileName: file.name, thumb: thumbBlob,
+        form: { caption, location, link, audioName, aiLabel, audience, hideLikes, hideShares, commentsOff, overlayText, overlayPos, sensitive, tagged, music, subs, trimS, trimE },
+      });
+      if (!ok) { setError("You can keep up to 5 drafts. Delete one first."); return; }
+      setDraftId(id);
+      setDrafts(await listDrafts(user.uid));
+      setNote("Draft saved on this phone ✓");
+      setTimeout(() => setNote(""), 2500);
+    } catch (e) {
+      console.error(e);
+      setError("Could not save the draft (phone storage may be full).");
+    }
+  };
+
   const handleUpload = async () => {
     if (!file) {
       setError("Please select a video.");
@@ -198,12 +257,13 @@ export default function CreatePost() {
         extra: {
           audience, location: location.trim(), link: link.trim(), audioName: audioName.trim(), aiLabel, hideLikes, hideShares, commentsOff, tagged, naat: music,
           ...(dur > 2 && trimS > 0 ? { trimStart: trimS } : {}), ...(dur > 2 && trimE > 0 && trimE < dur ? { trimEnd: trimE } : {}),
-          overlayText: overlayText.trim().slice(0, 80), ...(overlayText.trim() ? { overlayPos } : {}), sensitive,
+          subs: subs.length ? subs : undefined, overlayText: overlayText.trim().slice(0, 80), ...(overlayText.trim() ? { overlayPos } : {}), sensitive,
           publishAt: schedule && when ? new Date(when).getTime() : null,
         },
       });
       if (shareStory && !(schedule && when)) { try { await addStory(user.uid, videoUrl, "video", false, { caption: caption.trim() }); } catch { /* story is optional */ } }
 
+      if (draftId) { try { await deleteDraft(user.uid, draftId); } catch { /* ignore */ } }
       if (preview) {
         URL.revokeObjectURL(preview);
       }
@@ -260,10 +320,25 @@ export default function CreatePost() {
               <p className="text-lg font-semibold">Select a video</p>
               <p className="text-sm text-white/50">MP4, MOV, WebM · up to 100 MB</p>
             </button>
-          ) : (
+          ) : null}
+          {!preview && drafts.length > 0 && (
+            <div className="mb-4 rounded-2xl bg-white/[0.06] border border-white/10 p-3">
+              <p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2">📝 Your drafts ({drafts.length}/5)</p>
+              {drafts.map((d) => (
+                <div key={d.id} className="flex items-center gap-2 py-2 border-t border-white/10 first:border-0">
+                  <button type="button" onClick={() => restoreDraft(d)} className="flex-1 text-left min-w-0">
+                    <span className="block truncate">{d.form?.caption || d.fileName || "Untitled draft"}</span>
+                    <span className="block text-[11px] text-white/45">{new Date(d.savedAt).toLocaleString()}</span>
+                  </button>
+                  <button type="button" onClick={async () => { if (!confirm("Delete this draft?")) return; await deleteDraft(user.uid, d.id); setDrafts(await listDrafts(user.uid)); }} className="text-white/50 px-2" aria-label="Delete draft">🗑</button>
+                </div>
+              ))}
+            </div>
+          )}
+          {!preview ? null : (
             <div className="flex items-center gap-4 mb-4">
               <div className="relative w-36 shrink-0 aspect-[9/16] rounded-3xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-emerald-900/40">
-                {thumbPreview && open !== "cover" ? <img loading="lazy" decoding="async" src={thumbPreview} alt="" className="w-full h-full object-cover" /> : <video ref={videoRef} src={preview} onLoadedMetadata={(e) => { const d = Math.floor((e.target as HTMLVideoElement).duration || 0); if (d > 0) { setDur(d); setTrimS(0); setTrimE(d); } }} controls={open === "cover"} playsInline muted preload="metadata" className="w-full h-full object-cover" />}
+                {thumbPreview && open !== "cover" ? <img loading="lazy" decoding="async" src={thumbPreview} alt="" className="w-full h-full object-cover" /> : <video ref={videoRef} src={preview} onLoadedMetadata={(e) => { const d = Math.floor((e.target as HTMLVideoElement).duration || 0); if (d > 0) { setDur(d); const pt = pendingTrim.current; pendingTrim.current = null; setTrimS(pt ? pt.s : 0); setTrimE(pt ? Math.min(pt.e, d) : d); } }} controls={open === "cover"} playsInline muted preload="metadata" className="w-full h-full object-cover" />}
               </div>
               <div className="flex-1 min-w-0 space-y-2">
                 <p className="text-xs text-white/50 truncate">{file?.name}</p>
@@ -353,6 +428,23 @@ export default function CreatePost() {
               <Field value={overlayText} onChange={(e) => setOverlayText(e.target.value)} placeholder="e.g. Dua before eating" maxLength={80} />
               {overlayText.trim() && <div className="flex gap-2 mt-2">{(["top", "middle", "bottom"] as const).map((p) => <button key={p} onClick={() => setOverlayPos(p)} className={`flex-1 rounded-full py-1.5 text-xs capitalize ${overlayPos === p ? "bg-emerald-400 text-black font-bold" : "bg-white/10"}`}>{p}</button>)}</div>}
             </div>
+            <div className="px-4 py-3 border-t border-white/10">
+              <p className="text-sm font-semibold">💬 Subtitles</p>
+              <p className="text-xs text-white/50 mb-2">Add lines that appear on the video at the second you choose (seconds from the start of the original video).</p>
+              <div className="flex gap-2 mb-2">
+                <input value={subT} onChange={(e) => setSubT(e.target.value)} inputMode="decimal" placeholder="sec" className="w-16 shrink-0 rounded-xl bg-white/[0.06] border border-white/10 px-3 py-2.5 text-white outline-none" />
+                {videoRef.current && !thumbPreview && <button type="button" onClick={() => setSubT(String(Math.round((videoRef.current?.currentTime || 0) * 10) / 10))} className="shrink-0 rounded-xl bg-white/10 px-3 text-xs">⏱ now</button>}
+                <input value={subX} onChange={(e) => setSubX(e.target.value)} maxLength={80} placeholder="Subtitle text" className="flex-1 min-w-0 rounded-xl bg-white/[0.06] border border-white/10 px-3 py-2.5 text-white outline-none" />
+                <button type="button" onClick={addSub} className="shrink-0 rounded-xl bg-emerald-400 text-black font-bold px-3">+</button>
+              </div>
+              {subs.map((l, i) => (
+                <div key={i} className="flex items-center gap-2 py-1 text-sm">
+                  <span className="text-emerald-300 w-12 shrink-0">{(l.t / 10).toFixed(1)}s</span>
+                  <span className="flex-1 truncate">{l.x}</span>
+                  <button type="button" onClick={() => setSubs(subs.filter((_, j) => j !== i))} className="text-white/50 px-1" aria-label="Delete line">✕</button>
+                </div>
+              ))}
+            </div>
             <Toggle on={sensitive} set={setSensitive} label="⚠️ Sensitive content" sub="Viewers must tap before watching. Use it for upsetting or graphic scenes." />
             <Toggle on={aiLabel} set={setAiLabel} label="✨ Add AI label" sub="Required for realistic photos and videos made with AI." />
           </Card>
@@ -379,6 +471,9 @@ export default function CreatePost() {
 
         <div className="sticky bottom-0 backdrop-blur-md bg-[#060b16]/80 border-t border-white/10 p-3">
           {uploading && <div className="h-1.5 rounded-full bg-white/10 mb-2 overflow-hidden"><div className="h-full bg-emerald-400 transition-all" style={{ width: `${progress}%` }} /></div>}
+          {file && !uploading && (
+            <button type="button" onClick={handleSaveDraft} className="w-full mb-2 rounded-2xl py-2.5 text-sm font-semibold bg-white/10 border border-white/15">{note || (draftId ? "💾 Update draft" : "💾 Save as draft")}</button>
+          )}
           <button onClick={handleUpload} disabled={!file || uploading} className="w-full rounded-2xl py-3.5 font-bold text-black disabled:opacity-50 active:scale-[.99] transition" style={{ background: "linear-gradient(90deg,#34d399,#a3e635)" }}>
             {uploading ? (stage || `Uploading ${progress}%`) : schedule ? "Schedule reel" : "Share reel"}
           </button>

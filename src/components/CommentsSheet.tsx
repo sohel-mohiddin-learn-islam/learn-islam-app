@@ -7,7 +7,9 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
+  updateDoc,
   orderBy,
   query,
   serverTimestamp,
@@ -16,6 +18,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import { containsHiddenWord } from "@/lib/prefs";
 import { notify } from "@/lib/notifications";
+import { getCommentFilter, matchesFilter } from "@/lib/commentFilter";
 
 type Comment = { id: string; userId: string; userName: string; text: string; createdAt: any };
 
@@ -39,6 +42,9 @@ export default function CommentsSheet({
   const [error, setError] = useState("");
   const [rep, setRep] = useState<ReportTarget | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pinnedId, setPinnedId] = useState("");
+  const [filterWords, setFilterWords] = useState<string[]>([]);
+  const isOwner = !!user && postOwnerId === user.uid;
 
   const load = () =>
     getDocs(query(collection(db, "posts", postId, "comments"), orderBy("createdAt", "asc")))
@@ -51,7 +57,20 @@ export default function CommentsSheet({
 
   useEffect(() => {
     load();
+    getDoc(doc(db, "posts", postId)).then((s) => setPinnedId(s.exists() ? String(s.data().pinnedCommentId || "") : "")).catch(() => {});
+    if (postOwnerId) getCommentFilter(postOwnerId).then(setFilterWords);
   }, [postId]);
+
+  const togglePin = async (c: Comment) => {
+    const next = pinnedId === c.id ? "" : c.id;
+    try {
+      await updateDoc(doc(db, "posts", postId), { pinnedCommentId: next });
+      setPinnedId(next);
+    } catch (e) {
+      console.error(e);
+      setError("Could not pin the comment.");
+    }
+  };
 
   const send = async () => {
     if (!user || !text.trim() || busy) return;
@@ -59,6 +78,7 @@ export default function CommentsSheet({
     setError("");
     try {
       guardSend("comment", text, 6, 30000);
+      if (!isOwner && matchesFilter(text, filterWords)) throw new Error("You are not allowed to use some of these words on this reel.");
       await addDoc(collection(db, "posts", postId, "comments"), {
         userId: user.uid,
         userName: user.displayName || "Learn Islam User",
@@ -82,7 +102,10 @@ export default function CommentsSheet({
     load();
   };
 
-  const visible = (comments || []).filter((c) => !containsHiddenWord(c.text));
+  const visible = (comments || [])
+    .filter((c) => !containsHiddenWord(c.text))
+    .filter((c) => isOwner || (user && c.userId === user.uid) || !matchesFilter(c.text, filterWords))
+    .sort((a, b) => (a.id === pinnedId ? -1 : b.id === pinnedId ? 1 : 0));
   const hiddenCount = (comments?.length || 0) - visible.length;
 
   return (
@@ -102,9 +125,13 @@ export default function CommentsSheet({
           {visible.map((c) => (
             <div key={c.id} className="py-2 flex gap-2">
               <div className="flex-1">
+                {c.id === pinnedId && <span className="block text-[11px] text-emerald-500 mb-0.5">📌 Pinned by creator</span>}
                 <span className="font-semibold mr-2">{c.userName}<VerifiedBadge uid={c.userId} size={13} /></span>
                 <span>{c.text}</span>
               </div>
+              {isOwner && (
+                <button onClick={() => togglePin(c)} className={pinnedId === c.id ? "text-emerald-500" : "text-foreground/40"} aria-label={pinnedId === c.id ? "Unpin comment" : "Pin comment"}>📌</button>
+              )}
               {user && c.userId !== user.uid && (
                 <button onClick={() => setRep({ kind: "comment", targetId: `${postId}/${c.id}`, ownerId: c.userId, ownerName: c.userName, preview: c.text })} className="text-foreground/40" aria-label="Report comment">⚑</button>
               )}

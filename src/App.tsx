@@ -64,6 +64,7 @@ const Ads = lazy(() => import("@/pages/Ads"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Reels = lazy(() => import("@/pages/Reels"));
 const CreatePost = lazy(() => import("@/pages/CreatePost"));
+const Sound = lazy(() => import("@/pages/Sound"));
 const AITutor = lazy(() => import("@/pages/AITutor"));
 const Games = lazy(() => import("@/pages/Games"));
 const Admin = lazy(() => import("@/pages/Admin"));
@@ -256,6 +257,7 @@ function Router() {
           <Route path="/dashboard" component={Dashboard}/>
           <Route path="/reels" component={Reels}/>
           <Route path="/create-post" component={CreatePost}/>
+          <Route path="/sound" component={Sound}/>
           <Route path="/ai-tutor" component={AITutor}/>
           <Route path="/games" component={Games}/>
           <Route path="/admin" component={Admin}/>

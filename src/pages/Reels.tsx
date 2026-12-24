@@ -7,6 +7,7 @@ import { setPrefs, toggleSaved, usePrefs } from "@/lib/prefs";
 import { getRelations } from "@/lib/social";
 import ShareSheet from "@/components/ShareSheet";
 import CommentsSheet from "@/components/CommentsSheet";
+import CommentSettings from "@/components/CommentSettings";
 import { notify } from "@/lib/notifications";
 import { compact, getReelCounts, recordReelView, recordShares, countOf, setSaveMarker, type ReelCounts } from "@/lib/analytics";
 import { follow as followUser, getFollowingIds } from "@/lib/social";
@@ -55,6 +56,8 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
   const [showComments, setShowComments] = useState(false);
   const [counts, setCounts] = useState<ReelCounts>({ likes: 0, comments: 0, shares: 0, saves: 0 });
   const [menu, setMenu] = useState(false);
+  const [cSet, setCSet] = useState(false);
+  const [subLine, setSubLine] = useState("");
   const [rep, setRep] = useState<ReportTarget | null>(null);
   const [tipOpen, setTipOpen] = useState(false);
   const [showShare, setShowShare] = useState(false);
@@ -265,6 +268,25 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
     setRetryKey((key) => key + 1);
   };
 
+  // subtitles: show the line whose time has come (times are saved against the original video)
+  useEffect(() => {
+    const subs: { t: number; x: string }[] | undefined = reel.extra?.subs;
+    const v = videoRef.current;
+    if (!subs?.length || !v) { setSubLine(""); return; }
+    const off = reel.extra?.trimStart || 0;
+    const tick = () => {
+      const now = (v.currentTime + off) * 10;
+      let cur = "";
+      for (let i = 0; i < subs.length; i++) {
+        const end = i + 1 < subs.length ? subs[i + 1].t : subs[i].t + 40;
+        if (now >= subs[i].t && now < Math.min(end, subs[i].t + 60)) { cur = subs[i].x; break; }
+      }
+      setSubLine((p) => (p === cur ? p : cur));
+    };
+    v.addEventListener("timeupdate", tick);
+    return () => v.removeEventListener("timeupdate", tick);
+  }, [shouldLoad, retryKey, reel.id]);
+
   return (
     <div
       ref={containerRef}
@@ -305,6 +327,11 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
       {reel.extra?.overlayText && shouldLoad && !failed && (
         <div className={`absolute left-4 right-4 pointer-events-none text-center z-10 ${reel.extra.overlayPos === "top" ? "top-24" : reel.extra.overlayPos === "middle" ? "top-1/2 -translate-y-1/2" : "bottom-44"}`}>
           <span className="inline-block max-w-full rounded-xl bg-black/45 px-3 py-1.5 text-white text-xl font-bold leading-snug drop-shadow-lg break-words">{reel.extra.overlayText}</span>
+        </div>
+      )}
+      {subLine && shouldLoad && !failed && (
+        <div className="absolute left-4 right-4 bottom-28 pointer-events-none text-center z-10">
+          <span className="inline-block max-w-full rounded-lg bg-black/60 px-3 py-1 text-white text-base font-semibold leading-snug break-words">{subLine}</span>
         </div>
       )}
       {covered && (
@@ -376,7 +403,7 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
             <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
               {reel.extra?.location && <span className="bg-black/40 rounded-full px-2 py-0.5">📍 {reel.extra.location}</span>}
               {reel.extra?.aiLabel && <span className="bg-black/40 rounded-full px-2 py-0.5">✨ AI info</span>}
-              {reel.extra?.naat?.title ? <span className="bg-black/40 rounded-full px-2 py-0.5">🎵 {reel.extra.naat.title} <button onClick={() => reportNaat(reel.extra.naat)} aria-label="Report this naat" className="ml-1 opacity-70">⚑</button></span> : reel.extra?.audioName && <span className="bg-black/40 rounded-full px-2 py-0.5">🎵 {reel.extra.audioName}</span>}
+              {reel.extra?.naat?.title ? <span className="bg-black/40 rounded-full px-2 py-0.5"><button onClick={() => { try { setLocation(`/sound?u=${encodeURIComponent(reel.extra.naat.url)}&t=${encodeURIComponent(reel.extra.naat.title)}`); } catch { /* ignore */ } }} className="underline-offset-2">🎵 {reel.extra.naat.title}</button> <button onClick={() => reportNaat(reel.extra.naat)} aria-label="Report this naat" className="ml-1 opacity-70">⚑</button></span> : reel.extra?.audioName && <span className="bg-black/40 rounded-full px-2 py-0.5">🎵 {reel.extra.audioName}</span>}
               {reel.extra?.link && /^https?:\/\//.test(reel.extra.link) && (
                 <a href={reel.extra.link} target="_blank" rel="noopener noreferrer" className="bg-black/40 rounded-full px-2 py-0.5 text-sky-300 max-w-[60vw] truncate">🔗 {reel.extra.link.replace(/^https?:\/\//, "")}</a>
               )}
@@ -453,6 +480,11 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
             <button onClick={() => setMenu((m) => !m)} className="text-2xl drop-shadow-lg" aria-label="More">⋯</button>
             {menu && (
               <div className="absolute right-0 bottom-9 z-20 bg-black/85 rounded-lg overflow-hidden text-sm whitespace-nowrap">
+                {isOwn && (
+                  <button onClick={() => { setMenu(false); setCSet(true); }} className="block w-full text-left px-4 py-2.5">
+                    🛡 Comment filter
+                  </button>
+                )}
                 {isOwn && onDelete && (
                   <button onClick={() => { setMenu(false); onDelete(reel); }} className="block w-full text-left px-4 py-2.5 text-red-400">
                     🗑 Delete
@@ -500,6 +532,7 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
         />
       )}
 
+      {cSet && user && <CommentSettings uid={user.uid} onClose={() => setCSet(false)} />}
       {showComments && (
         <CommentsSheet postId={reel.id} postOwnerId={reel.userId} thumb={reel.poster} onClose={() => setShowComments(false)} />
       )}
@@ -626,7 +659,7 @@ export default function Reels() {
             caption: post.caption || "",
             userName: post.userName || "Learn Islam User",
             userId: post.userId,
-            extra: { audience: post.audience, location: post.location, link: post.link, audioName: post.audioName, aiLabel: post.aiLabel, hideLikes: post.hideLikes, hideShares: post.hideShares, commentsOff: post.commentsOff, tagged: post.tagged, naat: post.naat, publishAt: post.publishAt, overlayText: post.overlayText, overlayPos: post.overlayPos, sensitive: post.sensitive },
+            extra: { audience: post.audience, location: post.location, link: post.link, audioName: post.audioName, aiLabel: post.aiLabel, hideLikes: post.hideLikes, hideShares: post.hideShares, commentsOff: post.commentsOff, tagged: post.tagged, naat: post.naat, publishAt: post.publishAt, overlayText: post.overlayText, overlayPos: post.overlayPos, sensitive: post.sensitive, subs: post.subs, trimStart: post.trimStart },
           }));
 
         setCommunityReels(firebaseReels);
