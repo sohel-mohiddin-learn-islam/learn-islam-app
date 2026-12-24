@@ -39,6 +39,8 @@ export default function CreatePost() {
   const [hideLikes, setHideLikes] = useState(false);
   const [hideShares, setHideShares] = useState(false);
   const [commentsOff, setCommentsOff] = useState(false);
+  const [dur, setDur] = useState(0), [trimS, setTrimS] = useState(0), [trimE, setTrimE] = useState(0);
+  const [overlayText, setOverlayText] = useState(""), [overlayPos, setOverlayPos] = useState<"top" | "middle" | "bottom">("bottom"), [sensitive, setSensitive] = useState(false);
   const [shareStory, setShareStory] = useState(false);
   const [schedule, setSchedule] = useState(false);
   const [when, setWhen] = useState("");
@@ -195,6 +197,8 @@ export default function CreatePost() {
         thumbnailUrl,
         extra: {
           audience, location: location.trim(), link: link.trim(), audioName: audioName.trim(), aiLabel, hideLikes, hideShares, commentsOff, tagged, naat: music,
+          ...(dur > 2 && trimS > 0 ? { trimStart: trimS } : {}), ...(dur > 2 && trimE > 0 && trimE < dur ? { trimEnd: trimE } : {}),
+          overlayText: overlayText.trim().slice(0, 80), ...(overlayText.trim() ? { overlayPos } : {}), sensitive,
           publishAt: schedule && when ? new Date(when).getTime() : null,
         },
       });
@@ -259,7 +263,7 @@ export default function CreatePost() {
           ) : (
             <div className="flex items-center gap-4 mb-4">
               <div className="relative w-36 shrink-0 aspect-[9/16] rounded-3xl overflow-hidden bg-black border border-white/15 shadow-2xl shadow-emerald-900/40">
-                {thumbPreview && open !== "cover" ? <img loading="lazy" decoding="async" src={thumbPreview} alt="" className="w-full h-full object-cover" /> : <video ref={videoRef} src={preview} controls={open === "cover"} playsInline muted preload="metadata" className="w-full h-full object-cover" />}
+                {thumbPreview && open !== "cover" ? <img loading="lazy" decoding="async" src={thumbPreview} alt="" className="w-full h-full object-cover" /> : <video ref={videoRef} src={preview} onLoadedMetadata={(e) => { const d = Math.floor((e.target as HTMLVideoElement).duration || 0); if (d > 0) { setDur(d); setTrimS(0); setTrimE(d); } }} controls={open === "cover"} playsInline muted preload="metadata" className="w-full h-full object-cover" />}
               </div>
               <div className="flex-1 min-w-0 space-y-2">
                 <p className="text-xs text-white/50 truncate">{file?.name}</p>
@@ -333,6 +337,23 @@ export default function CreatePost() {
               <RowBtn k="audio" icon="🎵" label="Rename audio" value={audioName || "Original audio"} />
               {open === "audio" && <div className="px-4"><Field value={audioName} onChange={(e) => setAudioName(e.target.value)} placeholder="Original audio" maxLength={60} /></div>}
             </div>
+            {dur > 3 && (
+              <div className="px-4 py-3 border-t border-white/10">
+                <p className="text-sm font-semibold">✂️ Trim video</p>
+                <p className="text-xs text-white/50 mb-2">Keep from {trimS}s to {trimE}s ({Math.max(0, trimE - trimS)} seconds)</p>
+                <label className="text-[11px] text-white/50">Start</label>
+                <input type="range" min={0} max={Math.max(0, dur - 1)} value={trimS} onChange={(e) => { const v = Math.min(parseInt(e.target.value), trimE - 1); setTrimS(v); if (videoRef.current) videoRef.current.currentTime = v; }} className="w-full" />
+                <label className="text-[11px] text-white/50">End</label>
+                <input type="range" min={1} max={dur} value={trimE} onChange={(e) => { const v = Math.max(parseInt(e.target.value), trimS + 1); setTrimE(v); if (videoRef.current) videoRef.current.currentTime = Math.max(0, v - 1); }} className="w-full" />
+                <p className="text-[11px] text-white/40">The cut is applied when people watch. The original video stays safe.</p>
+              </div>
+            )}
+            <div className="px-4 py-3 border-t border-white/10">
+              <p className="text-sm font-semibold">🔤 Text on the video</p>
+              <Field value={overlayText} onChange={(e) => setOverlayText(e.target.value)} placeholder="e.g. Dua before eating" maxLength={80} />
+              {overlayText.trim() && <div className="flex gap-2 mt-2">{(["top", "middle", "bottom"] as const).map((p) => <button key={p} onClick={() => setOverlayPos(p)} className={`flex-1 rounded-full py-1.5 text-xs capitalize ${overlayPos === p ? "bg-emerald-400 text-black font-bold" : "bg-white/10"}`}>{p}</button>)}</div>}
+            </div>
+            <Toggle on={sensitive} set={setSensitive} label="⚠️ Sensitive content" sub="Viewers must tap before watching. Use it for upsetting or graphic scenes." />
             <Toggle on={aiLabel} set={setAiLabel} label="✨ Add AI label" sub="Required for realistic photos and videos made with AI." />
           </Card>
 

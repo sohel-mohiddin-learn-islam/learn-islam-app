@@ -177,10 +177,15 @@ export function postThumbnail(post: { thumbnailUrl?: string | null; videoUrl?: s
 }
 
 /** Phone-friendly copy of a Cloudinary video (H.264, max 720p) so long/4K reels play smoothly. */
-export function optimizedVideoUrl(videoUrl: string): string {
+/** Slow mobile network or the phone's own data-saver switch: reels are sent in a smaller size automatically. */
+function slowNetwork(): boolean {
+  try { const c = (navigator as any).connection; return !!c && (!!c.saveData || ["slow-2g", "2g", "3g"].includes(c.effectiveType)); } catch { return false; }
+}
+export function optimizedVideoUrl(videoUrl: string, trim?: { s?: number; e?: number }): string {
   if (!videoUrl.includes("/video/upload/")) return videoUrl;
-  const width = getPrefs().dataSaver ? 480 : 720;
-  return videoUrl.replace("/video/upload/", `/video/upload/f_mp4,vc_h264,q_auto,w_${width},c_limit/`);
+  const width = getPrefs().dataSaver || slowNetwork() ? 480 : 720;
+  const cut = trim && (trim.s || trim.e) ? `${trim.s ? `so_${Math.round(trim.s)},` : ""}${trim.e ? `eo_${Math.round(trim.e)},` : ""}` : "";
+  return videoUrl.replace("/video/upload/", `/video/upload/${cut}f_mp4,vc_h264,q_auto,w_${width},c_limit/`);
 }
 
 const FIRESTORE_DATABASES = ["default", "(default)"];
@@ -200,6 +205,11 @@ export type PostExtra = {
   tagged?: { uid: string; name: string }[];
   naat?: { title: string; url: string } | null;
   publishAt?: number | null;
+  trimStart?: number;
+  trimEnd?: number;
+  overlayText?: string;
+  overlayPos?: "top" | "middle" | "bottom";
+  sensitive?: boolean;
 };
 
 const fsValue = (v: any): any => {

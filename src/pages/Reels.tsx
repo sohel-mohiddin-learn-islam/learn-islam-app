@@ -22,10 +22,12 @@ import { deviceInfo } from "@/lib/analytics";
 import { safeUrl } from "@/lib/safeUrl";
 import CollectionSheet from "@/components/CollectionSheet";
 import { savePostCloud, unsavePostCloud } from "@/lib/collections";
+import { markSeen, postTime, rankForYou, rankTrending } from "@/lib/reelRank";
 import { deletePost, getPosts, optimizedVideoUrl, postThumbnail } from "@/lib/posts";
 
 type Reel = {
   id: string;
+  at?: number;
   src: string;
   original?: string;
   poster?: string;
@@ -80,12 +82,14 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
   const [shouldLoad, setShouldLoad] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const [useOriginal, setUseOriginal] = useState(false);
+  const [reveal, setReveal] = useState(false);
+  const covered = !!reel.extra?.sensitive && !reveal && !isOwn;
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
-    v.muted = muted || !!reel.extra?.naat?.url;
-    if (!muted && v.paused === false) v.play().catch(() => { v.muted = true; });
-  }, [muted, shouldLoad, retryKey]);
+    v.muted = muted || covered || !!reel.extra?.naat?.url;
+    if (!muted && !covered && v.paused === false) v.play().catch(() => { v.muted = true; });
+  }, [muted, covered, shouldLoad, retryKey]);
   // naat / music chosen by the creator plays along with the reel
   const musicRef = useRef<HTMLAudioElement | null>(null);
   const musicUrl: string = reel.extra?.naat?.url || "";
@@ -99,7 +103,7 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
     if (!v.paused) on();
     return () => { v.removeEventListener("play", on); v.removeEventListener("pause", off); a.pause(); a.src = ""; musicRef.current = null; };
   }, [musicUrl, shouldLoad, retryKey]);
-  useEffect(() => { if (musicRef.current) musicRef.current.muted = muted; }, [muted, musicUrl, shouldLoad]);
+  useEffect(() => { if (musicRef.current) musicRef.current.muted = muted || covered; }, [muted, covered, musicUrl, shouldLoad]);
 
   const autoRetryCountRef = useRef(0);
   const countsLoaded = useRef(false);
@@ -139,7 +143,7 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
           if (entry.isIntersecting && entry.intersectionRatio > 0.6) {
             video.play().catch(() => {});
             if (user && isCommunity && reel.userId && !viewTimer.current) {
-              viewTimer.current = setTimeout(() => recordReelView(reel.id, reel.userId!, user.uid), 1500);
+              viewTimer.current = setTimeout(() => { markSeen(reel.id); recordReelView(reel.id, reel.userId!, user.uid); }, 1500);
             }
           } else {
             video.pause();
@@ -298,6 +302,20 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
         <div className="w-full h-full bg-black" />
       )}
 
+      {reel.extra?.overlayText && shouldLoad && !failed && (
+        <div className={`absolute left-4 right-4 pointer-events-none text-center z-10 ${reel.extra.overlayPos === "top" ? "top-24" : reel.extra.overlayPos === "middle" ? "top-1/2 -translate-y-1/2" : "bottom-44"}`}>
+          <span className="inline-block max-w-full rounded-xl bg-black/45 px-3 py-1.5 text-white text-xl font-bold leading-snug drop-shadow-lg break-words">{reel.extra.overlayText}</span>
+        </div>
+      )}
+      {covered && (
+        <div className="absolute inset-0 z-30 backdrop-blur-3xl bg-black/80 flex flex-col items-center justify-center text-white text-center px-8 gap-3">
+          <span className="text-4xl">⚠️</span>
+          <p className="font-bold">Sensitive content</p>
+          <p className="text-sm text-white/70">The creator marked this reel as sensitive.</p>
+          <button onClick={() => setReveal(true)} className="rounded-full bg-white text-black font-semibold px-5 py-2">Watch anyway</button>
+          <button onClick={() => onNotInterested(reel.id)} className="text-sm underline text-white/70">Not interested</button>
+        </div>
+      )}
       {fast && (
         <span className="absolute top-20 left-1/2 -translate-x-1/2 pointer-events-none text-white font-semibold text-sm bg-black/50 rounded-full px-3 py-1">⏩ 2x</span>
       )}
@@ -526,7 +544,8 @@ export default function Reels() {
   const { user } = useAuth();
   const [hidden, setHidden] = useState<string[]>([]);
   const [followingIds, setFollowingIds] = useState<string[]>([]);
-  const [tab, setTab] = useState<"reels" | "friends">("reels");
+  const [tab, setTab] = useState<"reels" | "friends" | "trending">("reels");
+  const [trendIds, setTrendIds] = useState<string[] | null>(null);
   const prefs = usePrefs();
 
   useEffect(() => {
@@ -600,13 +619,14 @@ export default function Reels() {
           )
           .map((post: any) => ({
             id: post.id,
-            src: optimizedVideoUrl(post.videoUrl),
+            at: postTime(post.createdAt),
+            src: optimizedVideoUrl(post.videoUrl, { s: post.trimStart, e: post.trimEnd }),
             original: post.videoUrl,
             poster: postThumbnail(post),
             caption: post.caption || "",
             userName: post.userName || "Learn Islam User",
             userId: post.userId,
-            extra: { audience: post.audience, location: post.location, link: post.link, audioName: post.audioName, aiLabel: post.aiLabel, hideLikes: post.hideLikes, hideShares: post.hideShares, commentsOff: post.commentsOff, tagged: post.tagged, naat: post.naat, publishAt: post.publishAt },
+            extra: { audience: post.audience, location: post.location, link: post.link, audioName: post.audioName, aiLabel: post.aiLabel, hideLikes: post.hideLikes, hideShares: post.hideShares, commentsOff: post.commentsOff, tagged: post.tagged, naat: post.naat, publishAt: post.publishAt, overlayText: post.overlayText, overlayPos: post.overlayPos, sensitive: post.sensitive },
           }));
 
         setCommunityReels(firebaseReels);
@@ -639,7 +659,7 @@ export default function Reels() {
 
   // random order, fixed until the next refresh; the reel opened from a profile / just uploaded goes first
   const ordered = useMemo(() => {
-    const shuffled = [...communityReels].sort(() => Math.random() - 0.5);
+    const shuffled = rankForYou(communityReels.map((r) => ({ ...r, at: r.at || 0 })), followingIds) as Reel[];
     if (startId) {
       const target =
         startId === "mine-latest"
@@ -649,13 +669,20 @@ export default function Reels() {
     }
     return shuffled;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [communityReels, seed, startId, user?.uid]);
+  }, [communityReels, seed, startId, user?.uid, followingIds.length]);
+  useEffect(() => {
+    if (tab !== "trending") return;
+    let on = true; setTrendIds(null);
+    rankTrending(communityReels.map((r) => ({ id: r.id, userId: r.userId, at: r.at || 0 }))).then((l) => { if (on) setTrendIds(l.map((x) => x.id)); }).catch(() => { if (on) setTrendIds([]); });
+    return () => { on = false; };
+  }, [tab, communityReels.length, seed]);
 
   const allReels = ordered
     .filter((r) => !prefs.notInterested.includes(r.id))
     .filter((r) => !r.userId || !privateOwners.includes(r.userId) || r.userId === user?.uid || followingIds.includes(r.userId))
     .filter((r) => r.extra?.audience !== "followers" || !r.userId || r.userId === user?.uid || followingIds.includes(r.userId))
     .filter((r) => tab !== "friends" || (r.userId && followingIds.includes(r.userId)));
+  const shownReels = tab === "trending" ? (trendIds || []).map((id) => allReels.find((r) => r.id === id)).filter(Boolean) as Reel[] : allReels;
 
   return (
     <div className="relative h-full w-full bg-black">
@@ -668,9 +695,9 @@ export default function Reels() {
       </button>
 
       <div className="absolute top-4 left-4 z-50 flex gap-5 text-lg font-semibold drop-shadow-lg">
-        {(["reels", "friends"] as const).map((t) => (
+        {(["reels", "trending", "friends"] as const).map((t) => (
           <button key={t} onClick={() => setTab(t)} className={tab === t ? "text-white" : "text-white/50"}>
-            {t === "reels" ? "Reels" : "Friends"}
+            {t === "reels" ? "Reels" : t === "trending" ? "🔥 Trending" : "Friends"}
           </button>
         ))}
       </div>
@@ -694,15 +721,17 @@ export default function Reels() {
         }}
         className="h-full w-full overflow-y-scroll snap-y snap-mandatory bg-black"
       >
-        {allReels.length === 0 && tab === "friends" && (
+        {shownReels.length === 0 && tab === "friends" && (
           <p className="text-white/70 text-center pt-40 px-8">
             Reels from people you follow will show up here. Follow someone from the Reels tab.
           </p>
         )}
-        {allReels.length === 0 && tab === "reels" && (
+        {shownReels.length === 0 && tab === "reels" && (
           <p className="text-white/70 text-center pt-40 px-8">No reels yet. Tap Create to post the first one, or pull down to refresh.</p>
         )}
-        {allReels.map((reel, i) => (
+        {tab === "trending" && trendIds === null && <p className="text-white/70 text-center pt-40 px-8">Finding what is trending…</p>}
+        {tab === "trending" && trendIds && shownReels.length === 0 && <p className="text-white/70 text-center pt-40 px-8">Nothing is trending yet. Like and comment on reels to make them trend.</p>}
+        {shownReels.map((reel, i) => (
           <Fragment key={reel.id}>
             <ReelItem
               reel={reel}
