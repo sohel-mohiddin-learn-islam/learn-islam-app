@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
+import { romanToScript } from '@/lib/romanTts';
 
 export function useSpeech() {
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -12,6 +13,10 @@ export function useSpeech() {
     if (lang === 'roman-telugu' || lang === 'te-script') langCode = 'te-IN';
     if (lang === 'hi-script') langCode = 'hi-IN';
     if (lang === 'ar') langCode = 'ar-SA';
+
+    // Roman letters are read with English sounds; in Devanagari / Telugu script the phone voice sounds natural
+    if (lang === 'roman-hindi') text = romanToScript(text, 'hi');
+    if (lang === 'roman-telugu') text = romanToScript(text, 'te');
 
     try {
       await TextToSpeech.stop();

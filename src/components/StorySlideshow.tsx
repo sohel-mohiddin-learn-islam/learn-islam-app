@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { X, ChevronLeft, ChevronRight, Volume2, VolumeX, Play, Pause } from "lucide-react";
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
+import { romanToScript } from '@/lib/romanTts';
 
 interface Slide {
   image: string;
@@ -39,6 +40,8 @@ export function StorySlideshow({ prophetName, prophetNameAr, slides, onClose }: 
     if (lang === 'hi') langCode = 'hi-IN';
     else if (lang === 'te') langCode = 'te-IN';
 
+    if (lang === 'hi' && !/[\u0900-\u097F]/.test(text)) text = romanToScript(text, 'hi');
+    if (lang === 'te' && !/[\u0C00-\u0C7F]/.test(text)) text = romanToScript(text, 'te');
     setSpeaking(true);
     try {
       await TextToSpeech.speak({ text, lang: langCode, rate: 0.85, pitch: 1.0, volume: 1.0, category: 'ambient' });
