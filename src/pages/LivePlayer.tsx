@@ -41,8 +41,9 @@ export default function LivePlayer() {
     const ping = () => markPresent(ev.classId!, ev.id, user).catch(() => {});
     ping(); const t = setInterval(ping, 90000); return () => clearInterval(t);
   }, [state, ev?.classId, user?.uid, caster]);
+  const leaving = useRef(false), lkIdx = useRef(-2), retries = useRef(0);
   const lockUp = (on: boolean) => { try { (window as any).LiOrient?.lock(on); } catch { /* */ } };
-  useEffect(() => () => { lockUp(false); try { wake.current?.release(); } catch { /* */ } try { roomRef.current?.disconnect(); } catch { /* */ } }, []);
+  useEffect(() => () => { leaving.current = true; lockUp(false); try { wake.current?.release(); } catch { /* */ } try { roomRef.current?.disconnect(); } catch { /* */ } }, []);
 
   /** One tile per broadcaster (host and co-scholars), laid out like a video call. */
   const layout = () => {
@@ -70,11 +71,14 @@ export default function LivePlayer() {
     if (track.kind === "audio" && audioBox.current) audioBox.current.appendChild(track.attach());
   };
 
-  const join = async (publish: boolean) => {
+  const join = async (publish: boolean, moveFrom?: number) => {
+    if (moveFrom === undefined) { retries.current = 0; leaving.current = false; }
+    let connecting = false;
     setErr(""); setState("connecting");
     try {
       if (!host && !cohost && user && await isBanned(id, user.uid)) { setState("idle"); setErr("The host removed you from this session."); return; }
-      const { token, url } = await authedPost("/live/token", { eventId: id, publish });
+      const { token, url, idx } = await authedPost("/live/token", { eventId: id, publish, moveFrom });
+      if (typeof idx === "number") lkIdx.current = idx;
       if (!token || !url) throw new Error("NOTOKEN");
       const lk = (lkRef.current = await import("livekit-client"));
       const room = new lk.Room({
@@ -105,8 +109,20 @@ export default function LivePlayer() {
       });
       room.on(lk.RoomEvent.TrackSubscribed, (t: any, _pub: any, p: any) => { attach(t, p?.identity, p?.name); setState("live"); });
       room.on(lk.RoomEvent.TrackUnsubscribed, (t: any, _pub: any, p: any) => { try { t.detach().forEach((e: HTMLElement) => e.remove()); } catch { /* */ } if (t.kind === "video") { dropTile(p?.identity || "host"); if (!publish && !boxRef.current?.children.length) setState("waiting"); } });
-      room.on(lk.RoomEvent.Disconnected, () => setState((s) => (s === "idle" ? s : "ended")));
+      room.on(lk.RoomEvent.Disconnected, (reason?: number) => {
+        const D = (lk as any).DisconnectReason || {};
+        const final = [D.CLIENT_INITIATED, D.PARTICIPANT_REMOVED, D.DUPLICATE_IDENTITY, D.ROOM_DELETED].filter((x) => x !== undefined);
+        // the live server dropped us (down / quota finished): ask the Worker for a healthy server and come back automatically
+        if (!leaving.current && !final.includes(reason as any) && retries.current < 3) {
+          retries.current++; setState("connecting");
+          setTimeout(() => { if (!leaving.current) join(publish, lkIdx.current); }, 2000 * retries.current);
+          return;
+        }
+        setState((s) => (s === "idle" ? s : "ended"));
+      });
+      connecting = true;
       await room.connect(url, token);
+      retries.current = 0;
       count();
       if (publish) {
         lockUp(true);
@@ -124,12 +140,13 @@ export default function LivePlayer() {
         setState(room.remoteParticipants.size ? "live" : "waiting");
       }
     } catch (e: any) {
+      if (connecting && !leaving.current && retries.current < 2) { retries.current++; setTimeout(() => { if (!leaving.current) join(publish, lkIdx.current); }, 1500); return; }
       setState("idle");
       const m = String(e?.message || "");
       setErr(m === "NOTOKEN" ? "The server did not send a live token. The Worker code is old or was not deployed." : m.includes("not set up yet") ? "The Worker is missing LIVEKIT_URL, LIVEKIT_API_KEY or LIVEKIT_API_SECRET." : /Please sign in|401/.test(m) ? "Please sign in again." : /Only the host/.test(m) ? m : /permission|denied|NotAllowed/i.test(m) ? "Allow the camera and microphone for Learn Islam in your phone settings." : m || "Could not connect. Check your internet and try again.");
     }
   };
-  const stop = async () => { lockUp(false); try { wake.current?.release(); } catch { /* */ } try { roomRef.current?.disconnect(); } catch { /* */ } if (host) await setLiveNow(id, false).catch(() => {}); setState("ended"); };
+  const stop = async () => { leaving.current = true; lockUp(false); try { wake.current?.release(); } catch { /* */ } try { roomRef.current?.disconnect(); } catch { /* */ } if (host) await setLiveNow(id, false).catch(() => {}); setState("ended"); };
   const flip = async () => {
     try {
       const lk = lkRef.current!, next = !front;
