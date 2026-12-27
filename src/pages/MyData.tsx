@@ -3,7 +3,7 @@ import { Share } from "@capacitor/share";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import Shell, { Btn, Card, Hero } from "@/components/Shell";
 import { useAuth } from "@/contexts/AuthContext";
-import { BUILD, otaApplyNow, otaCheck, otaJustUpdated } from "@/lib/ota";
+import { BUILD, otaApplyNow, otaCheck, otaJustUpdated, otaState, otaSubscribe } from "@/lib/ota";
 import { autoOn, backupNow, deleteMyData, exportMyData, lastBackup, restoreNow, setAuto } from "@/lib/backup";
 
 /** Cloud backup, a copy of your data, and account deletion. */
@@ -11,6 +11,8 @@ export default function MyData() {
   const { user, signOut } = useAuth();
   const [msg, setMsg] = useState(""), [busy, setBusy] = useState(""), [auto, setAutoState] = useState(autoOn()), [last, setLast] = useState(lastBackup()), [confirmText, setConfirmText] = useState("");
   useEffect(() => { setLast(lastBackup()); }, [busy]);
+  const [ota, setOta] = useState(otaState());
+  useEffect(() => otaSubscribe(setOta), []);
   if (!user) return <Shell title="My data"><p>Please sign in.</p></Shell>;
   const run = async (name: string, f: () => Promise<void>) => { setBusy(name); setMsg(""); try { await f(); } catch (e: any) { setMsg(e?.message || "Something went wrong."); } setBusy(""); };
   const backup = () => run("b", async () => { const n = await backupNow(user.uid); setMsg(`Backed up ${n} items.`); });
@@ -33,14 +35,19 @@ export default function MyData() {
       <Card className="border-red-400/40"><p className="font-semibold text-red-300">Delete my account</p><p className="text-xs text-white/55 my-2">This removes your profile, reels, stories, follows, questions and backup, and then your login. It cannot be undone. Messages you sent stay visible to the other person. Payments you made are kept for accounting, as the law requires.</p>
         <input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} placeholder="Type DELETE" className="w-full bg-white/10 rounded-xl px-3 py-2.5 outline-none mb-2" /><button disabled={!!busy} onClick={del} className="w-full rounded-2xl bg-red-500 py-3 font-bold">{busy === "d" ? "Deleting…" : "Delete my account"}</button></Card>
       <Card><p className="font-semibold">App updates</p><p className="text-xs text-white/55 mb-2">Updates download by themselves when you are online, and start the next time you leave and open the app. Everything saved on your phone stays. App build {BUILD || "web"}.</p>
-        <Btn disabled={busy === "u"} onClick={async () => { setBusy("u"); setMsg(""); const r = await otaCheck(true); setMsg(r === "ready" ? "READY" : r === "latest" ? `✅ You already have the latest version (build ${BUILD}).` : r === "web" ? "On the website you always get the latest version." : r === "busy" ? "Checking, please wait a few seconds…" : "Could not check for updates. Please check your internet and try again."); setBusy(""); }} className="w-full">{busy === "u" ? "Checking…" : "Check for updates"}</Btn></Card>
+        <Btn disabled={busy === "u" || ota.phase === "checking" || ota.phase === "downloading"} onClick={async () => { setBusy("u"); setMsg(""); const r = await otaCheck(true); setMsg(r === "latest" ? `✅ You already have the latest version (build ${BUILD}).` : r === "web" ? "On the website you always get the latest version." : ""); setBusy(""); }} className="w-full">{ota.phase === "downloading" ? `Downloading… ${ota.pct}%` : busy === "u" || ota.phase === "checking" ? "Checking…" : "Check for updates"}</Btn></Card>
       {otaJustUpdated() > 0 && !msg && <p className="rounded-xl bg-emerald-500/20 text-emerald-300 text-sm px-3 py-2 font-semibold">✅ Successfully updated! You are on build {BUILD}.</p>}
-      {msg === "READY" ? (
+      {ota.phase === "downloading" && (
+        <div className="rounded-xl bg-white/10 text-sm px-3 py-2"><p className="mb-1.5">⬇️ Downloading the new version in the background… you can keep using the app.</p><div className="h-2 rounded-full bg-white/15 overflow-hidden"><div className="h-full bg-emerald-400" style={{ width: `${Math.max(3, ota.pct)}%` }} /></div></div>
+      )}
+      {ota.phase === "ready" && (
         <div className="rounded-xl bg-emerald-500/15 text-sm px-3 py-2">
-          <p className="text-emerald-300 font-semibold mb-2">⬇️ The new version is downloaded.</p>
+          <p className="text-emerald-300 font-semibold mb-2">✅ The new version is downloaded.</p>
           <button onClick={async () => { if (!(await otaApplyNow())) setMsg("Close the app and open it again to start the new version."); }} className="w-full rounded-xl bg-emerald-400 text-black font-bold py-2.5">Restart now to update</button>
         </div>
-      ) : msg && <p className="rounded-xl bg-white/10 text-sm px-3 py-2">{msg}</p>}
+      )}
+      {ota.phase === "error" && <p className="rounded-xl bg-red-500/15 text-red-200 text-sm px-3 py-2">{ota.err}</p>}
+      {msg && <p className="rounded-xl bg-white/10 text-sm px-3 py-2">{msg}</p>}
     </Shell>
   );
 }

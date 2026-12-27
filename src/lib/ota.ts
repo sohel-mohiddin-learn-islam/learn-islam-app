@@ -11,8 +11,15 @@ const BASE = "https://github.com/sohel-mohiddin-learn-islam/learn-islam-app/rele
 export const BUILD = Number(import.meta.env.VITE_BUILD_ID || 0) || 0;
 const native = () => Capacitor.isNativePlatform();
 
-let staged: { id: string } | null = null, inflight: Promise<OtaResult> | null = null, last = 0;
-type OtaResult = "none" | "ready" | "latest" | "busy" | "error" | "web";
+let staged: { id: string } | null = null, checkP: Promise<OtaResult> | null = null, last = 0;
+type OtaResult = "none" | "ready" | "latest" | "downloading" | "busy" | "error" | "web";
+type Phase = "idle" | "checking" | "downloading" | "ready" | "latest" | "error";
+export type OtaState = { phase: Phase; pct: number; err: string };
+let st: OtaState = { phase: "idle", pct: 0, err: "" };
+const subs = new Set<(s: OtaState) => void>();
+const setSt = (p: Partial<OtaState>) => { st = { ...st, ...p }; subs.forEach((f) => f(st)); };
+export const otaState = () => st;
+export const otaSubscribe = (f: (s: OtaState) => void) => { subs.add(f); return () => { subs.delete(f); }; };
 /** A network step that never answers must not leave the app "checking" forever. */
 const within = <T,>(p: Promise<T>, ms: number): Promise<T> => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error("timeout")), ms); p.then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); }); });
 
@@ -47,32 +54,54 @@ export async function otaReady() {
   try { await (await plugin()).notifyAppReady(); } catch { /* not available */ }
 }
 
-/** Looks for a newer build and downloads it. Returns a short status for the "Check for updates" button. */
+/** Looks for a newer build. The check itself takes a few seconds; the download then continues in the background (see otaState). */
 export async function otaCheck(force = false): Promise<OtaResult> {
   if (!native()) return "web";
-  if (inflight) return force ? inflight : "busy"; // the button waits for the check that is already running
+  if (st.phase === "downloading") return "downloading";
+  if (st.phase === "ready" && staged) return "ready";
+  if (checkP) return checkP;
   if (!force && Date.now() - last < 20 * 60_000) return "none";
   last = Date.now();
-  inflight = otaRun().finally(() => { inflight = null; });
-  return inflight;
+  checkP = lookForUpdate().finally(() => { checkP = null; });
+  return checkP;
 }
-export const otaReadyToApply = () => !!staged;
 
-async function otaRun(): Promise<OtaResult> {
+async function lookForUpdate(): Promise<OtaResult> {
+  setSt({ phase: "checking", err: "" });
   try {
     const r = await within(CapacitorHttp.get({ url: `${BASE}ota-latest.json?t=${Date.now()}`, responseType: "text", connectTimeout: 15000, readTimeout: 15000 } as any), 20000);
     const l = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
-    if (!l || !Number(l.build) || typeof l.url !== "string" || !l.url.startsWith(BASE)) return "error";
-    if (Number(l.build) <= BUILD) return "latest";
+    if (!l || !Number(l.build) || typeof l.url !== "string" || !l.url.startsWith(BASE)) throw new Error("bad");
+    if (Number(l.build) <= BUILD) { setSt({ phase: "latest" }); return "latest"; }
     const info = await within(CapApp.getInfo(), 5000);
-    if (Number(l.minNative || 0) > (parseInt(info.build) || 0)) return "latest"; // needs a newer APK, not an over-the-air update
+    if (Number(l.minNative || 0) > (parseInt(info.build) || 0)) { setSt({ phase: "latest" }); return "latest"; } // needs a newer APK, not an over-the-air update
+    setSt({ phase: "downloading", pct: 0 });
+    downloadIt(l).catch(() => {});
+    return "downloading";
+  } catch {
+    setSt({ phase: "error", err: "Could not reach the update server. Check your internet and try again." });
+    return "error";
+  }
+}
+
+async function downloadIt(l: any) {
+  let h: any, stall: any;
+  try {
     const u = await plugin(), ver = `1.0.${l.build}`;
     const have = ((await within(u.list(), 8000))?.bundles || []).find((b: any) => b.version === ver && b.status !== "error");
-    const b = have || (await within(u.download({ url: l.url, version: ver }), 180000));
+    let b = have;
+    if (!b) {
+      let lastAt = Date.now(), got = false;
+      h = await u.addListener?.("download", (e: any) => { got = true; lastAt = Date.now(); setSt({ pct: Math.max(0, Math.min(99, Math.round(Number(e?.percent) || 0))) }); });
+      const dead = new Promise<never>((_, rej) => { stall = setInterval(() => { if ((got && Date.now() - lastAt > 120000) || Date.now() - lastAt > 15 * 60000) rej(new Error("stalled")); }, 10000); });
+      b = await Promise.race([u.download({ url: l.url, version: ver }), dead]);
+    }
     await within(u.next({ id: b.id }), 10000);
     staged = { id: b.id };
-    return "ready";
-  } catch { return "error"; }
+    setSt({ phase: "ready", pct: 100 });
+  } catch {
+    setSt({ phase: "error", err: "The download stopped (slow internet?). Tap “Check for updates” to try again." });
+  } finally { clearInterval(stall); try { h?.remove?.(); } catch { /* ignore */ } }
 }
 
 export function initOta() {
