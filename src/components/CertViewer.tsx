@@ -30,7 +30,7 @@ export default function CertViewer({ cert, onClose }: { cert: Cert; onClose: () 
       <div className="max-w-2xl mx-auto p-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center mb-3"><p className="flex-1 font-bold text-white truncate">🎓 {cert.courseName}</p><button onClick={onClose} className="rounded-full bg-white/15 w-9 h-9 text-white">✕</button></div>
         {cert.revoked && <p className="rounded-xl bg-red-500/25 text-red-200 text-sm p-3 mb-3">This certificate was cancelled by the school and is not valid.</p>}
-        {url ? <img src={url} alt="Certificate" className="w-full rounded-xl shadow-2xl bg-white" /> : <div className="aspect-[1.414] rounded-xl bg-white/10 flex items-center justify-center text-white/60 text-sm">{msg || "Preparing your certificate…"}</div>}
+        {url ? <img loading="lazy" decoding="async" src={url} alt="Certificate" className="w-full rounded-xl shadow-2xl bg-white" /> : <div className="aspect-[1.414] rounded-xl bg-white/10 flex items-center justify-center text-white/60 text-sm">{msg || "Preparing your certificate…"}</div>}
         <div className="grid grid-cols-2 gap-2 mt-3">
           <Btn disabled={!!busy || !url} onClick={async () => { setBusy("i"); setMsg(await sendFile(await certPng(cert), `certificate-${safe}.png`, text)); setBusy(""); }}>{busy === "i" ? "…" : "🖼️ Save / share picture"}</Btn>
           <Btn disabled={!!busy} onClick={async () => { setBusy("p"); setMsg(await sendFile(await certPdf(cert), `certificate-${safe}.pdf`, text)); setBusy(""); }}>{busy === "p" ? "…" : "📄 Save PDF"}</Btn>

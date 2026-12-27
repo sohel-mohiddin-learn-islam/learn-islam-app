@@ -180,7 +180,7 @@ export default function BoostStory({ story, ownerName, onClose }: { story: Story
               <div><p className="font-semibold">Budget &amp; duration</p><p className="text-white/60">{rupees(PACKAGES[days])} total | {days} day{days > 1 ? "s" : ""}</p></div>
               <div className="flex items-center gap-3">
                 <span className="flex-1 font-semibold">Preview ad</span>
-                {story.type === "video" ? <video src={story.mediaUrl} muted className="w-10 h-14 object-cover rounded" /> : <img src={story.mediaUrl} alt="" className="w-10 h-14 object-cover rounded" />}
+                {story.type === "video" ? <video src={story.mediaUrl} muted className="w-10 h-14 object-cover rounded" /> : <img loading="lazy" decoding="async" src={story.mediaUrl} alt="" className="w-10 h-14 object-cover rounded" />}
               </div>
               <div className="border-t border-white/15 pt-4 space-y-2">
                 <p className="text-xl font-semibold">Payment summary</p>

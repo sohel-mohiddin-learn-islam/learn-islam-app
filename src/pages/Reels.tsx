@@ -587,7 +587,7 @@ function AdItem({ ad }: { ad: Ad }) {
       {ad.mediaType === "video" ? (
         <video src={ad.mediaUrl} className="h-full w-full object-contain" autoPlay muted loop playsInline />
       ) : (
-        <img src={ad.mediaUrl} alt="" className="h-full w-full object-contain" />
+        <img loading="lazy" decoding="async" src={ad.mediaUrl} alt="" className="h-full w-full object-contain" />
       )}
       <div className="absolute left-4 right-20 bottom-8 text-white drop-shadow-lg">
         <span className="inline-block text-xs bg-white/25 rounded px-2 py-0.5 mb-2">Sponsored</span>

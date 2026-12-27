@@ -89,7 +89,7 @@ export function Layout({ children }: LayoutProps) {
           {user ? (
   <button onClick={() => setLocation('/account')} className="relative p-2 rounded-full bg-muted">
     {user.photoURL && !photoFailed ? (
-      <img
+      <img loading="lazy" decoding="async"
         src={user.photoURL}
         className="w-5 h-5 rounded-full"
         alt="Profile"

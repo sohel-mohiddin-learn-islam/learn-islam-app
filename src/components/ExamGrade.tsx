@@ -50,7 +50,7 @@ export default function ExamGrade({ exam, qs, results, stu, onSaved }: { exam: E
       <p className="font-bold">✍️ Check the papers {pending > 0 && <span className="ml-1 rounded-full bg-amber-400 text-black text-xs px-2 py-0.5">{pending} waiting</span>}</p>
       <p className="text-xs text-white/55 mt-1">Open a student and give marks for each question. MCQs start with the automatic mark, and you can change it. When you make results live, each student gets the total, the percentage and Pass or Fail.</p>
       <div className="mt-2 divide-y divide-white/10">{results.map((x) => <button key={x.uid} onClick={() => open(x)} className={`w-full flex items-center gap-2 py-2 text-left text-sm ${sel === x.uid ? "bg-white/5" : ""}`}>
-        {photo(x.uid) ? <img src={photo(x.uid)} alt="" className="w-8 h-8 rounded-full object-cover" /> : <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-xs">🎓</span>}
+        {photo(x.uid) ? <img loading="lazy" decoding="async" src={photo(x.uid)} alt="" className="w-8 h-8 rounded-full object-cover" /> : <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-xs">🎓</span>}
         <span className="flex-1 min-w-0"><span className="block truncate">{x.name}</span><span className="block text-[11px] font-mono text-white/45">{schoolId(x.uid)}</span></span>
         {(x.paste || 0) > 0 && <span className="text-[11px] rounded-full bg-red-500/30 px-2 py-0.5">paste ×{x.paste}</span>}
         {(x.bulk || 0) > 0 && <span className="text-[11px] rounded-full bg-red-500/30 px-2 py-0.5">bulk ×{x.bulk}</span>}
@@ -58,7 +58,7 @@ export default function ExamGrade({ exam, qs, results, stu, onSaved }: { exam: E
         <span className={`text-xs ${x.pending ? "text-amber-300" : "text-emerald-300"}`}>{x.pending ? "to mark" : `${x.score}/${total}`}</span></button>)}</div>
       {r && <div className="mt-3 border-t border-white/10 pt-3">
         <div className="flex items-center gap-3 rounded-2xl bg-white/5 p-3">
-          {photo(r.uid) ? <img src={photo(r.uid)} alt="" className="w-12 h-12 rounded-full object-cover" /> : <span className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center">🎓</span>}
+          {photo(r.uid) ? <img loading="lazy" decoding="async" src={photo(r.uid)} alt="" className="w-12 h-12 rounded-full object-cover" /> : <span className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center">🎓</span>}
           <div className="flex-1 min-w-0"><p className="font-bold truncate">{r.name}</p><p className="text-xs font-mono text-emerald-300">ID {schoolId(r.uid)}</p><p className="text-[11px] text-white/50">{r.violations ? `left app ${r.violations}× · ` : ""}{r.exited ? "exited early · " : ""}{r.late ? "late · " : ""}{r.auto ? "auto-submitted" : "submitted"}</p></div>
           <div className="text-right"><p className="text-xl font-extrabold">{sum}<span className="text-sm text-white/50">/{total}</span></p><p className={`text-xs font-bold ${pct >= exam.passPct ? "text-emerald-300" : "text-red-300"}`}>{pct}% · {pct >= exam.passPct ? "PASS" : "FAIL"}</p></div>
         </div>

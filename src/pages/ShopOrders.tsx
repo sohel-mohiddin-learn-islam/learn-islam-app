@@ -17,7 +17,7 @@ export default function ShopOrders() {
       {list && !list.length && <Card><p className="text-sm text-white/60">No orders yet.</p></Card>}
       {list?.map((o) => (
         <Card key={o.id}>
-          <div className="flex gap-3">{o.image ? <img src={o.image} alt="" className="w-16 h-16 rounded-lg object-cover" /> : <div className="w-16 h-16 rounded-lg bg-white/10 flex items-center justify-center text-2xl">🛍️</div>}
+          <div className="flex gap-3">{o.image ? <img loading="lazy" decoding="async" src={o.image} alt="" className="w-16 h-16 rounded-lg object-cover" /> : <div className="w-16 h-16 rounded-lg bg-white/10 flex items-center justify-center text-2xl">🛍️</div>}
             <div className="flex-1 min-w-0"><p className="font-semibold truncate">{o.title}</p><p className="text-xs text-white/60">{o.qty} × ₹{o.unit} · Total ₹{o.total} · {o.method === "cod" ? "Cash on delivery" : "Paid online"}</p><p className="text-xs text-white/50">{o.shopName} · {new Date(o.createdAt).toLocaleDateString()}</p></div>
             <span className="self-start rounded-full bg-white/10 text-xs px-2.5 py-1 capitalize">{o.status}</span></div>
           {o.note && <p className="text-xs text-white/60 mt-2">Seller note: {o.note}</p>}

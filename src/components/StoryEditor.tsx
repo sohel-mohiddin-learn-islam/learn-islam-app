@@ -180,7 +180,7 @@ export default function StoryEditor({
           {type === "video" ? (
             <video src={previewUrl} className="absolute inset-0 w-full h-full object-cover" autoPlay muted={!!audio || soundOff} loop playsInline />
           ) : (
-            <img src={previewUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
+            <img loading="lazy" decoding="async" src={previewUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
           )}
 
           {overlays.map((o) => {
@@ -243,7 +243,7 @@ export default function StoryEditor({
                   const on = cfIds.includes(p.uid);
                   return (
                     <button key={p.uid} onClick={() => toggleClose(p.uid)} className="w-full flex items-center gap-3 py-2 text-left">
-                      <span className="w-10 h-10 rounded-full bg-white/10 overflow-hidden flex items-center justify-center">{p.photo ? <img src={p.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
+                      <span className="w-10 h-10 rounded-full bg-white/10 overflow-hidden flex items-center justify-center">{p.photo ? <img loading="lazy" decoding="async" src={p.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
                       <span className="flex-1 truncate">{p.name}</span>
                       <span className={`w-6 h-6 rounded-full border-2 flex items-center justify-center text-xs ${on ? "bg-green-500 border-green-500" : "border-white/40"}`}>{on ? "✓" : ""}</span>
                     </button>
@@ -371,7 +371,7 @@ export default function StoryEditor({
                 {(q.trim() ? results : people).map((p) => (
                   <button key={p.uid} onClick={() => add({ kind: "mention", text: p.name, style: "mention", color: "#7c3aed", uid: p.uid })} className="w-full flex items-center gap-3 py-2 text-left">
                     <span className="w-10 h-10 rounded-full bg-white/10 overflow-hidden flex items-center justify-center">
-                      {p.photo ? <img src={p.photo} alt="" className="w-full h-full object-cover" /> : "👤"}
+                      {p.photo ? <img loading="lazy" decoding="async" src={p.photo} alt="" className="w-full h-full object-cover" /> : "👤"}
                     </span>
                     <span className="font-semibold">{p.name}</span>
                   </button>

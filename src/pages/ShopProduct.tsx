@@ -29,8 +29,8 @@ export default function ShopProduct() {
   };
   return (
     <Shell title={it.title}>
-      <div className="rounded-2xl overflow-hidden bg-black/30 aspect-square mb-2">{it.images[img] ? <img src={it.images[img]} alt="" className="w-full h-full object-contain" /> : <div className="w-full h-full flex items-center justify-center text-6xl">🛍️</div>}</div>
-      {it.images.length > 1 && <div className="flex gap-2 mb-3">{it.images.map((u, i) => <img key={u} src={u} alt="" onClick={() => setImg(i)} className={`w-14 h-14 rounded-lg object-cover ${i === img ? "ring-2 ring-emerald-400" : "opacity-70"}`} />)}</div>}
+      <div className="rounded-2xl overflow-hidden bg-black/30 aspect-square mb-2">{it.images[img] ? <img loading="lazy" decoding="async" src={it.images[img]} alt="" className="w-full h-full object-contain" /> : <div className="w-full h-full flex items-center justify-center text-6xl">🛍️</div>}</div>
+      {it.images.length > 1 && <div className="flex gap-2 mb-3">{it.images.map((u, i) => <img loading="lazy" decoding="async" key={u} src={u} alt="" onClick={() => setImg(i)} className={`w-14 h-14 rounded-lg object-cover ${i === img ? "ring-2 ring-emerald-400" : "opacity-70"}`} />)}</div>}
       <p className="text-2xl font-bold">₹{it.price}{it.mrp && it.mrp > it.price ? <span className="text-sm text-white/40 line-through ml-2">₹{it.mrp}</span> : null}</p>
       <p className="text-xs text-white/60 mb-3">{it.delivery ? `Delivery ₹${it.delivery}` : "Free delivery"} · {it.category}{out ? " · Out of stock" : ""}</p>
       <Card><p className="text-sm whitespace-pre-wrap">{it.desc || "No description."}</p></Card>

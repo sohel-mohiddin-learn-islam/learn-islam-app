@@ -102,7 +102,7 @@ function Tools({ uid, name }: { uid: string; name: string }) {
         </select>
         <div className="flex gap-2 mb-2">{THEMES.slice(0, 6).map((t, i) => <button key={i} onClick={() => setTheme(i)} aria-label={"Style " + (i + 1)} className={`w-9 h-9 rounded-full border-2 ${theme === i ? "border-white" : "border-transparent"}`} style={{ background: `linear-gradient(135deg, ${t.from}, ${t.to})` }} />)}</div>
         <Btn disabled={!!busy} onClick={make} className="w-full">{busy === "p" ? "Drawing…" : "Make poster"}</Btn>
-        {img && <img src={img} alt="Poster" className="w-full rounded-xl mt-3" />}
+        {img && <img loading="lazy" decoding="async" src={img} alt="Poster" className="w-full rounded-xl mt-3" />}
         {img && blob && <div className="grid grid-cols-2 gap-2 mt-2">
           <Btn onClick={async () => { const r = await shareImage(blob, target().text); setMsg(r === "failed" ? "Could not share the poster." : ""); }}>🖼 Share / save</Btn>
           <button onClick={async () => { const r = await shareContent({ title: name, text: target().text }); setMsg(r === "copied" ? "Message copied." : r === "failed" ? "Could not share." : ""); }} className="rounded-2xl bg-white/10 font-semibold py-3">💬 Share message</button>

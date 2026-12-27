@@ -198,7 +198,7 @@ export default function StoryViewer({ ownerName, stories: initial, onClose, onCh
                   }}
                 />
               ) : (
-                <img key={story.id} src={story.mediaUrl} alt="" className={designed ? `absolute inset-0 w-full h-full ${fit}` : "max-w-full max-h-full object-contain"} />
+                <img loading="lazy" decoding="async" key={story.id} src={story.mediaUrl} alt="" className={designed ? `absolute inset-0 w-full h-full ${fit}` : "max-w-full max-h-full object-contain"} />
               )}
               {designed && <div className="absolute inset-y-24 left-0 w-1/3 z-[5]" onClick={prev} />}
               {designed && <div className="absolute inset-y-24 right-0 w-1/3 z-[5]" onClick={next} />}
@@ -269,7 +269,7 @@ export default function StoryViewer({ ownerName, stories: initial, onClose, onCh
             {share.length === 0 && <p className="text-white/60 text-sm">Loading… (people you follow appear here)</p>}
             {share.map((p) => (
               <div key={p.uid} className="flex items-center gap-3 py-2">
-                <span className="w-10 h-10 rounded-full bg-white/10 overflow-hidden flex items-center justify-center">{p.photo ? <img src={p.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
+                <span className="w-10 h-10 rounded-full bg-white/10 overflow-hidden flex items-center justify-center">{p.photo ? <img loading="lazy" decoding="async" src={p.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
                 <span className="flex-1 truncate">{p.name}</span>
                 <button onClick={() => sendStory(p.uid)} disabled={sent.includes(p.uid)} className={`rounded-full px-4 py-1.5 text-sm font-semibold ${sent.includes(p.uid) ? "bg-white/10 text-white/50" : "bg-white text-black"}`}>{sent.includes(p.uid) ? "Sent" : "Send"}</button>
               </div>
@@ -319,7 +319,7 @@ export default function StoryViewer({ ownerName, stories: initial, onClose, onCh
             {viewers?.map((v) => (
               <button key={v.uid} onClick={() => { onClose(); setLocation(`/user/${v.uid}`); }} className="w-full flex items-center gap-4 px-4 py-3 text-left">
                 <span className="relative w-14 h-14 rounded-full bg-white/10 flex items-center justify-center shrink-0">
-                  <span className="w-14 h-14 rounded-full overflow-hidden flex items-center justify-center">{vProfiles[v.uid]?.photoURL ? <img src={vProfiles[v.uid].photoURL!} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
+                  <span className="w-14 h-14 rounded-full overflow-hidden flex items-center justify-center">{vProfiles[v.uid]?.photoURL ? <img loading="lazy" decoding="async" src={vProfiles[v.uid].photoURL!} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
                   {v.liked && <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-pink-600 flex items-center justify-center text-xs">♥</span>}
                 </span>
                 <span className="flex-1 min-w-0"><span className="block font-semibold truncate">{vProfiles[v.uid]?.displayName || "…"}</span>

@@ -43,7 +43,7 @@ function Avatar({ src, size = 80 }: { src?: string | null; size?: number }) {
   const [bad, setBad] = useState(false);
   if (src && !bad) {
     return (
-      <img
+      <img loading="lazy" decoding="async"
         src={src}
         alt=""
         style={{ width: size, height: size }}

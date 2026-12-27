@@ -146,7 +146,7 @@ export function StorySlideshow({ prophetName, prophetNameAr, slides, onClose }: 
 
       {/* Slide Image */}
       <div className={`flex-1 relative overflow-hidden transition-opacity duration-300 ${animating ? 'opacity-0' : 'opacity-100'}`}>
-        <img
+        <img loading="lazy" decoding="async"
           src={slide.image}
           alt={getCaption(slide)}
           className="w-full h-full object-cover"

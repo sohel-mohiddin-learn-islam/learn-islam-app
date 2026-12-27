@@ -9,7 +9,7 @@ import { classStudents, getClass, schoolId, type SClass, type Student } from "@/
 
 function FileList({ files }: { files?: HwFile[] }) {
   if (!files?.length) return null;
-  return <div className="flex gap-2 flex-wrap mt-2">{files.map((x) => <a key={x.url} href={x.url} target="_blank" rel="noreferrer">{x.type === "image" ? <img src={x.url} alt="" className="w-20 h-20 rounded-lg object-cover" /> : <span className="inline-flex items-center gap-1 rounded-lg bg-sky-400 text-black text-xs font-bold px-3 py-2">📄 {x.name.slice(0, 18)}</span>}</a>)}</div>;
+  return <div className="flex gap-2 flex-wrap mt-2">{files.map((x) => <a key={x.url} href={x.url} target="_blank" rel="noreferrer">{x.type === "image" ? <img loading="lazy" decoding="async" src={x.url} alt="" className="w-20 h-20 rounded-lg object-cover" /> : <span className="inline-flex items-center gap-1 rounded-lg bg-sky-400 text-black text-xs font-bold px-3 py-2">📄 {x.name.slice(0, 18)}</span>}</a>)}</div>;
 }
 const dt = (t: number) => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -88,7 +88,7 @@ export default function Homework() {
           <div className="mb-3 rounded-2xl bg-white/5 p-3">
             <p className="text-sm font-semibold">📤 Upload your homework here</p>
             <p className="text-[11px] text-white/50 mb-2">{h.kind === "files" ? "Take a photo of your written homework, or choose a PDF." : "Optional: add a photo or PDF."} Up to 4 files, 10 MB each.</p>
-            <div className="flex gap-2 flex-wrap">{files.map((x, i) => <div key={x.url} className="relative">{x.type === "image" ? <img src={x.url} alt="" className="w-16 h-16 rounded-lg object-cover" /> : <div className="w-16 h-16 rounded-lg bg-white/10 flex flex-col items-center justify-center text-xl">📄<span className="text-[9px] truncate w-14 text-center">{x.name}</span></div>}<button onClick={() => setFiles(files.filter((_, j) => j !== i))} className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-red-500 text-xs">×</button></div>)}
+            <div className="flex gap-2 flex-wrap">{files.map((x, i) => <div key={x.url} className="relative">{x.type === "image" ? <img loading="lazy" decoding="async" src={x.url} alt="" className="w-16 h-16 rounded-lg object-cover" /> : <div className="w-16 h-16 rounded-lg bg-white/10 flex flex-col items-center justify-center text-xl">📄<span className="text-[9px] truncate w-14 text-center">{x.name}</span></div>}<button onClick={() => setFiles(files.filter((_, j) => j !== i))} className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-red-500 text-xs">×</button></div>)}
               {files.length < 4 && <label className="w-16 h-16 rounded-lg bg-white/10 flex items-center justify-center text-2xl cursor-pointer">{upBusy ? "…" : "＋"}<input type="file" accept="image/*,application/pdf" multiple disabled={upBusy} className="hidden" onChange={(e) => { pickFiles(e.target.files); e.target.value = ""; }} /></label>}</div>
           </div>
           <Btn disabled={busy || upBusy} className="w-full" onClick={send}>{busy ? "Sending…" : "Submit homework"}</Btn>

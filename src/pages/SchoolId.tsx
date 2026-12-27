@@ -24,10 +24,10 @@ export default function SchoolId() {
       <div className="rounded-3xl overflow-hidden border border-white/15 mb-4" style={{ background: "linear-gradient(135deg,#0c4a6e,#065f46)" }}>
         <div className="px-5 py-3 text-xs font-bold tracking-widest text-white/80 bg-black/25">LEARN ISLAM · ISLAMIC SCHOOL</div>
         <div className="p-5 flex gap-4 items-center">
-          {user.photoURL ? <img src={user.photoURL} alt="" className="w-20 h-20 rounded-2xl object-cover border-2 border-white/40" /> : <div className="w-20 h-20 rounded-2xl bg-white/15 flex items-center justify-center text-3xl">🎓</div>}
+          {user.photoURL ? <img loading="lazy" decoding="async" src={user.photoURL} alt="" className="w-20 h-20 rounded-2xl object-cover border-2 border-white/40" /> : <div className="w-20 h-20 rounded-2xl bg-white/15 flex items-center justify-center text-3xl">🎓</div>}
           <div className="min-w-0"><p className="text-xl font-extrabold leading-tight break-words">{user.displayName || "Student"}</p><p className="text-sm text-white/70 break-all">{user.email}</p><p className="mt-2 inline-block rounded-lg bg-black/30 px-3 py-1 font-mono font-bold tracking-wider">{schoolId(user.uid)}</p></div>
         </div>
-        <div className="px-5 pb-5 flex items-end justify-between gap-3"><p className="text-xs text-white/60">Show this ID to your teacher. It is linked to your login, so joining a class session marks you present.</p>{qr && <img src={qr} alt="QR" className="w-24 h-24 rounded-lg bg-white p-1" />}</div>
+        <div className="px-5 pb-5 flex items-end justify-between gap-3"><p className="text-xs text-white/60">Show this ID to your teacher. It is linked to your login, so joining a class session marks you present.</p>{qr && <img loading="lazy" decoding="async" src={qr} alt="QR" className="w-24 h-24 rounded-lg bg-white p-1" />}</div>
       </div>
       <p className="text-xs uppercase tracking-wider text-white/45 font-semibold mb-2 px-1">My attendance</p>
       {cls.length === 0 && <Card><p className="text-sm text-white/70">You have not joined a class yet. <Link href="/school" className="underline">Open Islamic School</Link>.</p></Card>}
