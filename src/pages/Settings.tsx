@@ -11,7 +11,7 @@ import { getCloseFriendIds, setCloseFriend } from "@/lib/stories";
 import { getFollowingIds } from "@/lib/social";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { getMyInvite } from "@/lib/events";
+import { getMyInvite, isScholar as isScholarUid } from "@/lib/events";
 import {
   getProfile,
   getRelations,
@@ -251,7 +251,8 @@ export default function Settings() {
   const [isPrivate, setIsPriv] = useState(false);
   const [counts, setCounts] = useState({ blocked: 0, muted: 0 });
   const [msg, setMsg] = useState("");
-  const [invStatus, setInvStatus] = useState<string>("");
+  const [invStatus, setInvStatus] = useState<string>(""), [isSch, setIsSch] = useState(false);
+  useEffect(() => { if (user) isScholarUid(user.uid).then(setIsSch); }, [user?.uid]);
   useEffect(() => { if (user) getMyInvite(user.uid).then((i) => setInvStatus(i && i.status !== "declined" ? i.status : "")); }, [user?.uid]);
 
   useEffect(() => {
@@ -535,7 +536,8 @@ export default function Settings() {
               <Row icon="♿" label="Accessibility" onClick={() => setView("accessibility")} />
               <Row icon="📶" label="Data usage and media quality" value={prefs.dataSaver ? "Low" : "Normal"} onClick={() => setView("data")} />
             </Section>
-            {invStatus && <Section title="Scholar"><Row icon="🎓" label="Scholar invitation" value={invStatus === "invited" ? "● New" : "Active"} onClick={() => setLocation("/scholar-invitation")} /></Section>}
+            {invStatus && <Section title="Scholar"><Row icon="🎓" label="Scholar invitation" value={invStatus === "invited" ? "● New" : "Active"} onClick={() => setLocation("/scholar-invitation")} />{isSch && <Row icon="🌟" label="Scholar Hub" value="Dashboard, tools, bookings" onClick={() => setLocation("/scholar-hub")} />}</Section>}
+            <Section title="Learning"><Row icon="📅" label="My 1-to-1 bookings" onClick={() => setLocation("/bookings")} /></Section>
             <Section title="More info and support">
               <Row icon="🛟" label="Help" onClick={() => setLocation("/contact")} />
               <Row icon="📜" label="Community guidelines and appeals" onClick={() => setLocation("/guidelines")} />

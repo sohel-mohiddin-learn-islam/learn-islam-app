@@ -42,6 +42,48 @@ service cloud.firestore {
       }
     }
 
+    // Scholars-only room: only scholars read or write; the admin keeps the "Scholar of the month" note in scholarRoom/meta
+    match /scholarRoom/{d} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    match /scholarRoom/{d}/messages/{mid} {
+      allow read: if isScholar();
+      allow create: if isScholar() && request.resource.data.from == request.auth.uid
+        && request.resource.data.text is string && request.resource.data.text.size() <= 600
+        && request.resource.data.keys().hasOnly(['from', 'name', 'text', 'at']);
+      allow delete: if (isScholar() && resource.data.from == request.auth.uid) || isAdmin();
+    }
+
+    // 1-to-1 bookings: a scholar's weekly free times, the taken times (no private details), and the bookings themselves
+    match /bookingProfiles/{buid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == buid && isScholar();
+    }
+    match /bookingSlots/{sid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.by == request.auth.uid
+        && request.resource.data.keys().hasOnly(['scholarId', 'start', 'by'])
+        && request.resource.data.start is int
+        && sid == request.resource.data.scholarId + '_' + string(request.resource.data.start);
+      allow delete: if signedIn() && (resource.data.by == request.auth.uid || resource.data.scholarId == request.auth.uid);
+    }
+    match /bookings/{bid} {
+      allow read: if signedIn() && (resource.data.studentId == request.auth.uid || resource.data.scholarId == request.auth.uid || isAdmin());
+      allow create: if signedIn() && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.scholarId != request.auth.uid
+        && request.resource.data.status == 'requested'
+        && request.resource.data.note.size() <= 200;
+      allow update: if signedIn() && (
+        (resource.data.studentId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status == 'cancelled')
+        || (resource.data.scholarId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'meetLink', 'reply'])
+          && request.resource.data.status in ['confirmed', 'declined', 'cancelled']
+          && request.resource.data.get('meetLink', 'https://x').matches('https://.*')));
+    }
+
     // Courses by scholars: only scholars create; the scholar manages lessons; each student keeps their own progress
     match /courses/{cid} {
       allow read: if signedIn();

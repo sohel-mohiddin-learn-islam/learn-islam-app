@@ -7,6 +7,8 @@ import { Stars } from "@/components/ClassReviews";
 import { avg, scholarReviews, type Review } from "@/lib/reviews";
 import { SITE } from "@/lib/certs";
 import { shareContent } from "@/lib/share";
+import BookScholar from "@/components/BookScholar";
+import { scholarOfMonth } from "@/lib/scholarHub";
 import { followerCount, followScholar, getScholar, hostEvents, isFollowingScholar, unfollowScholar, type EventItem, type Scholar } from "@/lib/events";
 
 const when = (t: number) => new Date(t).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -18,6 +20,8 @@ export default function ScholarProfile() {
   const [ev, setEv] = useState<EventItem[]>([]), [cls, setCls] = useState<SClass[]>([]);
   const { user } = useAuth();
   const [revs, setRevs] = useState<Review[]>([]), [shareMsg, setShareMsg] = useState("");
+  const [isMonth, setIsMonth] = useState(false);
+  useEffect(() => { scholarOfMonth().then((m) => setIsMonth(m?.uid === uid)); }, [uid]);
   const [fol, setFol] = useState(false), [n, setN] = useState<number | null>(null), [busy, setBusy] = useState(false);
   useEffect(() => {
     getScholar(uid).then(setS);
@@ -51,7 +55,7 @@ export default function ScholarProfile() {
         <Hero>
           <div className="flex items-center gap-3">
             <span className="w-16 h-16 rounded-full bg-white/10 overflow-hidden flex items-center justify-center text-2xl shrink-0">{s.photo ? <img loading="lazy" decoding="async" src={s.photo} alt="" className="w-full h-full object-cover" /> : "🎓"}</span>
-            <div className="min-w-0"><p className="text-xl font-bold">{s.name}</p><p className="text-emerald-300 text-xs">✔ Scholar on Learn Islam</p></div>
+            <div className="min-w-0"><p className="text-xl font-bold">{s.name}</p><p className="text-emerald-300 text-xs">✔ Scholar on Learn Islam</p>{isMonth && <p className="text-amber-300 text-xs font-semibold mt-0.5">🏆 Scholar of the month</p>}</div>
           </div>
           {s.bio && <p className="text-sm text-white/80 mt-3 whitespace-pre-wrap">{s.bio}</p>}
         </Hero>
@@ -60,6 +64,7 @@ export default function ScholarProfile() {
         <button onClick={async () => { const r = await shareContent({ title: s.name, text: `${s.name} teaches on Learn Islam. See classes, sessions and ratings:`, url: `${SITE}/scholar/${s.uid}` }); setShareMsg(r === "copied" ? "Link copied." : r === "failed" ? "Could not share." : ""); }} className="w-full rounded-2xl py-3 font-semibold bg-white/10 mb-2">🔗 Share this profile{shareMsg ? ` · ${shareMsg}` : ""}</button>
         {user && user.uid !== s.uid && <button onClick={toggleFollow} disabled={busy} className={`w-full rounded-2xl py-3 font-semibold mb-2 ${fol ? "bg-white/10" : "bg-white text-black"}`}>{fol ? "🔔 Following · tap to unfollow" : "🔔 Follow for session alerts"}</button>}
         {user?.uid === s.uid && n !== null && <p className="text-sm text-white/70 mb-2">👥 {n} follower{n === 1 ? "" : "s"} get an alert when you plan a session or go live.</p>}
+        <BookScholar scholarId={s.uid} />
         <div className="grid grid-cols-2 gap-2">
           <Link href="/ask-scholar" className="text-center rounded-2xl py-3 font-bold text-black" style={{ background: "linear-gradient(90deg,#34d399,#a3e635)" }}>Ask a question</Link>
           <Link href={`/user/${s.uid}`} className="text-center rounded-2xl py-3 font-semibold bg-white/10">Social profile</Link>
