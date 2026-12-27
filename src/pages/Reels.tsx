@@ -85,6 +85,9 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
   const [shouldLoad, setShouldLoad] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const [useOriginal, setUseOriginal] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [cover, setCover] = useState(true); // portrait video fills the screen like Instagram, wide video stays whole
+  const barRef = useRef<HTMLDivElement>(null);
   const [reveal, setReveal] = useState(false);
   const covered = !!reel.extra?.sensitive && !reveal && !isOwn;
   useEffect(() => {
@@ -145,11 +148,13 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
         entries.forEach((entry) => {
           if (entry.isIntersecting && entry.intersectionRatio > 0.6) {
             video.play().catch(() => {});
+            setPaused(false);
             if (user && isCommunity && reel.userId && !viewTimer.current) {
               viewTimer.current = setTimeout(() => { markSeen(reel.id); recordReelView(reel.id, reel.userId!, user.uid); }, 1500);
             }
           } else {
             video.pause();
+            if (entry.intersectionRatio < 0.05) { try { video.currentTime = 0; } catch { /* ignore */ } }
             if (viewTimer.current) {
               clearTimeout(viewTimer.current);
               viewTimer.current = null;
@@ -208,7 +213,12 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
       if (!liked) toggleLike();
       return;
     }
-    tapTimer.current = setTimeout(() => { tapTimer.current = null; toggleMute(); }, 260);
+    tapTimer.current = setTimeout(() => {
+      tapTimer.current = null;
+      const v = videoRef.current;
+      if (!v) return;
+      if (v.paused) { v.play().catch(() => {}); setPaused(false); } else { v.pause(); setPaused(true); }
+    }, 260);
   };
 
   const toggleLike = () => {
@@ -268,6 +278,15 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
     setRetryKey((key) => key + 1);
   };
 
+  // thin progress line at the bottom, updated without re-rendering
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const t = () => { if (barRef.current && v.duration) barRef.current.style.width = `${Math.min(100, (v.currentTime / v.duration) * 100)}%`; };
+    v.addEventListener("timeupdate", t);
+    return () => v.removeEventListener("timeupdate", t);
+  }, [shouldLoad, retryKey]);
+
   // subtitles: show the line whose time has come (times are saved against the original video)
   useEffect(() => {
     const subs: { t: number; x: string }[] | undefined = reel.extra?.subs;
@@ -290,7 +309,7 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full snap-start shrink-0 bg-black flex items-center justify-center"
+      className="relative w-full h-full snap-start snap-always shrink-0 bg-black flex items-center justify-center overflow-hidden"
     >
       {failed ? (
         <button
@@ -306,12 +325,13 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
           ref={videoRef}
           src={useOriginal && reel.original ? reel.original : reel.src}
           poster={reel.poster}
-          className="w-full h-full object-contain select-none"
+          className={`w-full h-full select-none ${cover ? "object-cover" : "object-contain"}`}
           style={{ WebkitTouchCallout: "none", WebkitUserSelect: "none" }}
           loop
           muted
           playsInline
-          preload={reel.original ? "metadata" : "auto"}
+          preload="auto"
+          onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) setCover(v.videoWidth / v.videoHeight < 0.8); }}
           onClick={onTap}
           onPointerDown={holdStart}
           onPointerUp={holdEnd}
@@ -355,8 +375,22 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
           ❤️
         </span>
       )}
-      {muted && shouldLoad && !failed && (
-        <span className="absolute top-20 left-1/2 -translate-x-1/2 pointer-events-none text-white/80 text-xs bg-black/40 rounded-full px-3 py-1">🔇 Tap to unmute · double-tap to like</span>
+      {shouldLoad && !failed && (
+        <>
+          <div className="absolute inset-x-0 top-0 h-28 pointer-events-none bg-gradient-to-b from-black/50 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-56 pointer-events-none bg-gradient-to-t from-black/70 to-transparent" />
+        </>
+      )}
+      {paused && shouldLoad && !failed && (
+        <span className="absolute inset-0 m-auto h-20 w-20 pointer-events-none rounded-full bg-black/40 text-white text-4xl flex items-center justify-center">▶</span>
+      )}
+      {shouldLoad && !failed && (
+        <button onClick={toggleMute} aria-label={muted ? "Unmute" : "Mute"} className="absolute top-16 right-4 z-20 h-9 w-9 rounded-full bg-black/45 text-white text-base flex items-center justify-center">
+          {muted ? "🔇" : "🔊"}
+        </button>
+      )}
+      {shouldLoad && !failed && (
+        <div className="absolute left-0 right-0 bottom-0 h-[3px] bg-white/25 pointer-events-none z-20"><div ref={barRef} className="h-full bg-white" style={{ width: "0%" }} /></div>
       )}
 
       {(reel.caption || reel.userName) && (
@@ -549,7 +583,7 @@ function AdItem({ ad }: { ad: Ad }) {
     else if (safeUrl(ad.link)) window.open(safeUrl(ad.link), "_blank", "noopener,noreferrer");
   };
   return (
-    <div className="relative w-full h-full snap-start shrink-0 bg-black flex items-center justify-center">
+    <div className="relative w-full h-full snap-start snap-always shrink-0 bg-black flex items-center justify-center overflow-hidden">
       {ad.mediaType === "video" ? (
         <video src={ad.mediaUrl} className="h-full w-full object-contain" autoPlay muted loop playsInline />
       ) : (
@@ -620,6 +654,7 @@ export default function Reels() {
     }).catch(() => {});
   }, [seed]);
   const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { scrollRef.current?.scrollTo({ top: 0 }); }, [tab]);
   const touchY = useRef<number | null>(null);
   const lastWheel = useRef(0);
 
@@ -741,9 +776,9 @@ export default function Reels() {
 
       <div
         ref={scrollRef}
-        onTouchStart={(e) => { touchY.current = scrollRef.current && scrollRef.current.scrollTop <= 0 ? e.touches[0].clientY : null; }}
+        onTouchStart={(e) => { touchY.current = scrollRef.current && scrollRef.current.scrollTop <= 2 ? e.touches[0].clientY : null; }}
         onTouchEnd={(e) => {
-          if (touchY.current !== null && e.changedTouches[0].clientY - touchY.current > 90) refresh();
+          if (touchY.current !== null && e.changedTouches[0].clientY - touchY.current > 160 && (scrollRef.current?.scrollTop ?? 1) <= 2) refresh();
           touchY.current = null;
         }}
         onWheel={(e) => {
@@ -752,6 +787,7 @@ export default function Reels() {
             refresh();
           }
         }}
+        style={{ overscrollBehaviorY: "contain", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" } as React.CSSProperties}
         className="h-full w-full overflow-y-scroll snap-y snap-mandatory bg-black"
       >
         {shownReels.length === 0 && tab === "friends" && (
