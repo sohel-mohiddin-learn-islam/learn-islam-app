@@ -32,10 +32,10 @@ export default function CreateStory() {
         previewUrl={preview}
         type={isVideo ? "video" : "image"}
         onClose={() => { setFile(null); setPreview(null); }}
-        onPublish={async ({ overlays, audio, closeOnly }) => {
+        onPublish={async ({ overlays, audio, closeOnly, startAt }) => {
           const url = isVideo ? await uploadVideo(file, user.uid) : await uploadImage(file);
           const a = await prepareAudio(audio, user.uid);
-          await addStory(user.uid, url, isVideo ? "video" : "image", closeOnly, { overlays, ...a });
+          await addStory(user.uid, url, isVideo ? "video" : "image", closeOnly, { overlays, startAt, ...a });
           overlays.filter((o) => o.kind === "mention" && o.uid).forEach((o) => notify(o.uid!, user.uid, "mention"));
           setLocation("/");
         }}

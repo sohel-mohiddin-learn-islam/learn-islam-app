@@ -414,6 +414,20 @@ service cloud.firestore {
           allow read: if signedIn() && request.auth.uid == uid;
           allow create, update: if signedIn() && request.auth.uid == viewerId;
         }
+
+        // Poll / quiz votes (one per person per sticker, cannot be changed) and questions from viewers
+        match /votes/{vid} {
+          allow read: if signedIn();
+          allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+            && vid == request.auth.uid + '_' + request.resource.data.ov
+            && request.resource.data.choice is int && request.resource.data.choice >= 0 && request.resource.data.choice < 4;
+        }
+        match /asks/{aid} {
+          allow read: if signedIn() && (request.auth.uid == uid || resource.data.uid == request.auth.uid);
+          allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+            && aid == request.auth.uid + '_' + request.resource.data.ov
+            && request.resource.data.text is string && request.resource.data.text.size() <= 200;
+        }
       }
 
       // Highlights follow the same visibility as stories
@@ -434,6 +448,20 @@ service cloud.firestore {
         match /views/{viewerId} {
           allow read: if signedIn() && request.auth.uid == uid;
           allow create, update: if signedIn() && request.auth.uid == viewerId;
+        }
+
+        // Poll / quiz votes (one per person per sticker, cannot be changed) and questions from viewers
+        match /votes/{vid} {
+          allow read: if signedIn() && (request.auth.uid == uid || exists(/databases/$(database)/documents/users/$(uid)/closeFriends/$(request.auth.uid)));
+          allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+            && vid == request.auth.uid + '_' + request.resource.data.ov
+            && request.resource.data.choice is int && request.resource.data.choice >= 0 && request.resource.data.choice < 4;
+        }
+        match /asks/{aid} {
+          allow read: if signedIn() && (request.auth.uid == uid || resource.data.uid == request.auth.uid);
+          allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+            && aid == request.auth.uid + '_' + request.resource.data.ov
+            && request.resource.data.text is string && request.resource.data.text.size() <= 200;
         }
       }
 

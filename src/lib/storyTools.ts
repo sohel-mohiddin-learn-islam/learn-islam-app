@@ -4,7 +4,7 @@ import { uploadVideo } from "./posts";
 
 export type Overlay = {
   id: string;
-  kind: "text" | "sticker" | "mention";
+  kind: "text" | "sticker" | "mention" | "poll" | "quiz" | "ask" | "ayah" | "countdown";
   text: string;
   style: string; // text style or sticker style key
   color: string;
@@ -12,7 +12,13 @@ export type Overlay = {
   y: number; // centre, percent of the story height
   scale: number;
   uid?: string; // mentions
+  opts?: string[]; // poll / quiz answers
+  correct?: number; // quiz: index of the right answer
+  sub?: string; // verse / dua: translation and reference
+  target?: number; // countdown: the moment it counts down to (ms)
 };
+export const INTERACTIVE = ["poll", "quiz", "ask"] as const;
+export const isCard = (k: string) => ["poll", "quiz", "ask", "ayah", "countdown"].includes(k);
 
 export const TEXT_STYLES = [
   { key: "classic", label: "Classic" },

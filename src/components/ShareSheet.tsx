@@ -123,10 +123,10 @@ export default function ShareSheet({ reel, onClose, onShared }: { reel: Target; 
         previewUrl={reel.src}
         type="video"
         onClose={() => setComposer(false)}
-        onPublish={async ({ overlays, audio, closeOnly }) => {
+        onPublish={async ({ overlays, audio, closeOnly, startAt }) => {
           if (!user) return;
           const a = await prepareAudio(audio, user.uid);
-          await addStory(user.uid, reel.original || reel.src, "video", closeOnly, { reelId: reel.id, overlays, ...a });
+          await addStory(user.uid, reel.original || reel.src, "video", closeOnly, { reelId: reel.id, overlays, startAt, ...a });
           overlays.filter((o) => o.kind === "mention" && o.uid).forEach((o) => notify(o.uid!, user.uid, "mention"));
           setComposer(false);
           onShared([ext()]);

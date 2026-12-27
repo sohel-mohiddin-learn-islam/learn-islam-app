@@ -10,7 +10,7 @@ import {
   setDoc,
 } from "firebase/firestore";
 
-import { db } from "./firebase";
+import { auth, db } from "./firebase";
 
 export type Story = {
   id: string;
@@ -29,7 +29,8 @@ export type Story = {
 
 const DAY = 24 * 60 * 60 * 1000;
 
-export async function addStory(owner: string, mediaUrl: string, type: "image" | "video", closeOnly: boolean, extra?: { caption?: string; reelId?: string; overlays?: any[]; audioUrl?: string; audioTitle?: string }) {
+export async function addStory(owner: string, mediaUrl: string, type: "image" | "video", closeOnly: boolean, extra?: { caption?: string; reelId?: string; overlays?: any[]; audioUrl?: string; audioTitle?: string; startAt?: number }) {
+  const from = extra?.startAt && extra.startAt > Date.now() ? extra.startAt : Date.now();
   const col = closeOnly ? "closeStories" : "stories";
   await addDoc(collection(db, "users", owner, col), {
     mediaUrl,
@@ -40,8 +41,8 @@ export async function addStory(owner: string, mediaUrl: string, type: "image" | 
     overlays: extra?.overlays || [],
     audioUrl: extra?.audioUrl || "",
     audioTitle: extra?.audioTitle || "",
-    createdAt: Date.now(),
-    expiresAt: Date.now() + DAY,
+    createdAt: from,
+    expiresAt: from + DAY,
     serverAt: serverTimestamp(),
   });
 }
@@ -57,7 +58,7 @@ async function readCollection(owner: string, col: "stories" | "closeStories"): P
     const snap = await getDocs(query(collection(db, "users", owner, col), where("expiresAt", ">", now)));
     return snap.docs
       .map((d) => ({ id: d.id, ownerId: owner, closeOnly: col === "closeStories", ...(d.data() as any) }) as Story)
-      .filter((s) => s.expiresAt > now);
+      .filter((s) => s.expiresAt > now && (s.createdAt <= now || s.ownerId === auth.currentUser?.uid)); // scheduled stories stay hidden from others until their time
   } catch {
     return []; // not allowed to see these (not a follower / not a close friend)
   }
