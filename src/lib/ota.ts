@@ -84,24 +84,40 @@ async function lookForUpdate(): Promise<OtaResult> {
   }
 }
 
-async function downloadIt(l: any) {
+const MIRROR = "https://cdn.jsdelivr.net/gh/sohel-mohiddin-learn-islam/learn-islam-app@";
+/** One try of the download. Gives up early (so the next source can be tried) if nothing arrives for `idleMs`. */
+async function fetchBundle(u: any, url: string, ver: string, idleMs: number) {
   let h: any, stall: any;
   try {
+    let lastAt = Date.now(), got = false;
+    h = await u.addListener?.("download", (e: any) => { got = true; lastAt = Date.now(); setSt({ pct: Math.max(st.pct, Math.min(99, Math.round(Number(e?.percent) || 0))) }); });
+    const dead = new Promise<never>((_, rej) => { stall = setInterval(() => { if ((got && Date.now() - lastAt > 120000) || (!got && Date.now() - lastAt > idleMs) || Date.now() - lastAt > 15 * 60000) rej(new Error("stalled")); }, 5000); });
+    return await Promise.race([u.download({ url, version: ver }), dead]);
+  } finally { clearInterval(stall); try { h?.remove?.(); } catch { /* ignore */ } }
+}
+
+async function downloadIt(l: any) {
+  try {
     const u = await plugin(), ver = `1.0.${l.build}`;
-    const have = ((await within(u.list(), 8000))?.bundles || []).find((b: any) => b.version === ver && b.status !== "error");
-    let b = have;
+    const list = ((await within(u.list(), 8000))?.bundles || []);
+    let b = list.find((x: any) => String(x.version).startsWith(ver) && x.status === "success") || list.find((x: any) => x.version === ver && x.status !== "error" && x.status !== "downloading" && x.status !== "pending");
     if (!b) {
-      let lastAt = Date.now(), got = false;
-      h = await u.addListener?.("download", (e: any) => { got = true; lastAt = Date.now(); setSt({ pct: Math.max(0, Math.min(99, Math.round(Number(e?.percent) || 0))) }); });
-      const dead = new Promise<never>((_, rej) => { stall = setInterval(() => { if ((got && Date.now() - lastAt > 120000) || Date.now() - lastAt > 15 * 60000) rej(new Error("stalled")); }, 10000); });
-      b = await Promise.race([u.download({ url: l.url, version: ver }), dead]);
+      // a fast CDN copy first (the GitHub download host is very slow on some networks), the GitHub release copy second
+      const urls: string[] = [];
+      if (typeof l.mirror === "string" && l.mirror.startsWith(MIRROR)) urls.push(l.mirror);
+      urls.push(l.url);
+      let lastErr: any;
+      for (let i = 0; i < urls.length && !b; i++) {
+        try { b = await fetchBundle(u, urls[i], i === 0 ? ver : `${ver}-${i}`, i < urls.length - 1 ? 45000 : 15 * 60000); } catch (e) { lastErr = e; setSt({ pct: 0 }); }
+      }
+      if (!b) throw lastErr || new Error("failed");
     }
     await within(u.next({ id: b.id }), 10000);
     staged = { id: b.id };
     setSt({ phase: "ready", pct: 100 });
   } catch {
     setSt({ phase: "error", err: "The download stopped (slow internet?). Tap “Check for updates” to try again." });
-  } finally { clearInterval(stall); try { h?.remove?.(); } catch { /* ignore */ } }
+  }
 }
 
 export function initOta() {

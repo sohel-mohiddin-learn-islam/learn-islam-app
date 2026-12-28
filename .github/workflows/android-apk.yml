@@ -46,7 +46,13 @@ jobs:
           RUN=${{ github.run_number }}
           NATIVE=$(tr -d '[:space:]' < ota-native.txt 2>/dev/null || echo 0)
           (cd dist && zip -qr "../ota-$RUN.zip" . -x "*.DS_Store")
-          echo "{\"build\":$RUN,\"minNative\":${NATIVE:-0},\"url\":\"https://github.com/${{ github.repository }}/releases/download/apk-latest/ota-$RUN.zip\"}" > ota-latest.json
+          # a copy on a fast CDN (jsDelivr serves files from a git branch; the commit id in the link makes it always fresh)
+          MIR=""
+          mkdir -p /tmp/mir && cp "ota-$RUN.zip" /tmp/mir/ota.zip
+          if (cd /tmp/mir && git init -q -b ota-files && git config user.email ci@example.com && git config user.name ci && git add ota.zip && git commit -qm "ota $RUN" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ota-files); then
+            MIR="https://cdn.jsdelivr.net/gh/${{ github.repository }}@$(cd /tmp/mir && git rev-parse HEAD)/ota.zip"
+          fi
+          echo "{\"build\":$RUN,\"minNative\":${NATIVE:-0},\"url\":\"https://github.com/${{ github.repository }}/releases/download/apk-latest/ota-$RUN.zip\",\"mirror\":\"$MIR\"}" > ota-latest.json
           cat ota-latest.json; ls -la ota-$RUN.zip
       - run: npx cap sync android
       - name: Prepare Gradle for Capacitor 8 (CI only)
