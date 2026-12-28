@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import PageHero from "@/components/PageHero";
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users } from 'lucide-react';
+import { Users, Play, Pause, SkipBack, SkipForward } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useSpeech } from '@/hooks/useSpeech';
-import { AudioButton } from '@/components/AudioButton';
+import { useNarrator, splitSentences } from '@/hooks/useNarrator';
 import { GoldenText } from '@/components/GoldenText';
 import { IslamicDivider } from '@/components/IslamicDivider';
 import { sahabah } from '@/data/sahabah';
@@ -25,9 +24,7 @@ function renderHighlighted(text: string, highlights: string[]) {
 
 export default function Sahabah() {
   const { language } = useLanguage();
-  const { speak, stop, isSpeaking, volume, setVolume } = useSpeech();
   const [selectedId, setSelectedId] = useState<string>(sahabah[0].id);
-  const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'male' | 'female'>('all');
 
   const filtered = sahabah.filter(s => filter === 'all' || s.gender === filter);
@@ -38,12 +35,11 @@ export default function Sahabah() {
     : language === 'roman-telugu' ? s.storyRomanTelugu
     : s.storyEn;
 
-  const handleSpeak = (s: typeof sahabah[0]) => {
-    if (speakingId === s.id && isSpeaking) { stop(); setSpeakingId(null); return; }
-    stop();
-    speak(getStory(s), language);
-    setSpeakingId(s.id);
-  };
+  const nlang = language === 'roman-hindi' ? 'hi' : language === 'roman-telugu' ? 'te' : 'en';
+  const parts = useMemo(() => splitSentences(getStory(selected)), [selected.id, language]);
+  const nar = useNarrator(parts.map(p => p.t), nlang);
+  const curRef = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => { if (nar.playing) curRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [nar.idx, nar.playing]);
 
   return (
     <div className="max-w-5xl mx-auto p-6 md:p-12 animate-in fade-in slide-in-from-bottom-4 duration-700">
@@ -110,25 +106,38 @@ export default function Sahabah() {
                   <p className="text-2xl font-serif text-right" dir="rtl" style={{ fontFamily: "'Amiri', serif", color: '#D4AF37' }}>
                     {selected.nameAr}
                   </p>
-                  <div onClick={e => e.stopPropagation()}>
-                    <AudioButton
-                      onClick={() => handleSpeak(selected)}
-                      onStop={() => { stop(); setSpeakingId(null); }}
-                      isSpeaking={speakingId === selected.id && isSpeaking}
-                      volume={volume}
-                      onVolumeChange={setVolume}
-                    />
-                  </div>
                 </div>
               </div>
             </div>
 
             {/* Story */}
             <div className="bg-card border border-border rounded-2xl p-6 mb-6">
+              <div className="sticky top-14 z-10 -mx-2 mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-card/95 backdrop-blur border border-border px-3 py-2">
+                <button onClick={nar.toggle} className="flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-1.5 text-sm font-semibold" aria-label={nar.playing ? 'Pause' : 'Listen'}>
+                  {nar.playing ? <Pause size={15} /> : <Play size={15} />}{nar.playing ? 'Pause' : 'Listen'}
+                </button>
+                <button onClick={() => nar.jump(nar.idx - 1)} className="p-1.5 rounded-full border border-border" aria-label="Previous"><SkipBack size={15} /></button>
+                <button onClick={() => nar.jump(nar.idx + 1)} className="p-1.5 rounded-full border border-border" aria-label="Next"><SkipForward size={15} /></button>
+                <div className="ml-auto flex gap-1">
+                  {[0.8, 0.95, 1.15].map(r => (
+                    <button key={r} onClick={() => nar.setRate(r)} className={`px-2 py-1 rounded-full text-xs border ${Math.abs(nar.rate - r) < 0.01 ? 'bg-primary/10 border-primary text-primary font-semibold' : 'border-border text-muted-foreground'}`}>{r === 0.8 ? 'Slow' : r === 0.95 ? 'Normal' : 'Fast'}</button>
+                  ))}
+                </div>
+                <div className="basis-full h-1 rounded-full bg-muted overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${((nar.idx + (nar.playing ? 1 : 0)) / Math.max(1, parts.length)) * 100}%` }} /></div>
+              </div>
               <div className="prose prose-sm max-w-none">
-                {getStory(selected).split('\n\n').map((para, i) => (
-                  <p key={i} className="text-base font-sans text-foreground/90 leading-relaxed mb-4 last:mb-0">
-                    {language === 'en' ? renderHighlighted(para, selected.highlights) : para}
+                {Array.from(new Set(parts.map(p => p.para))).map(pi => (
+                  <p key={pi} className="text-base font-sans text-foreground/90 leading-relaxed mb-4 last:mb-0">
+                    {parts.map((p, k) => p.para !== pi ? null : (
+                      <span
+                        key={k}
+                        ref={k === nar.idx ? curRef : undefined}
+                        onClick={() => nar.play(k)}
+                        className={`rounded px-0.5 transition-colors cursor-pointer ${nar.playing && k === nar.idx ? 'bg-yellow-300/40 dark:bg-yellow-400/25' : ''}`}
+                      >
+                        {language === 'en' ? renderHighlighted(p.t, selected.highlights) : p.t}{' '}
+                      </span>
+                    ))}
                   </p>
                 ))}
               </div>
