@@ -23,7 +23,8 @@ import { deviceInfo } from "@/lib/analytics";
 import { safeUrl } from "@/lib/safeUrl";
 import CollectionSheet from "@/components/CollectionSheet";
 import { savePostCloud, unsavePostCloud } from "@/lib/collections";
-import { markSeen, postTime, rankForYou, rankTrending } from "@/lib/reelRank";
+import { markSeen, postTime, rankForYou, rankTrending, warmQuality } from "@/lib/reelRank";
+import { signal, SIG, watched } from "@/lib/reelTaste";
 import { deletePost, getPosts, optimizedVideoUrl, postThumbnail } from "@/lib/posts";
 
 type Reel = {
@@ -48,7 +49,7 @@ function getLiked(id: string) {
 
 const MAX_AUTO_RETRIES = 2;
 
-function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotInterested }: { reel: Reel; isOwn?: boolean; onDelete?: (reel: Reel) => void; followingIds: string[]; onFollowed: (uid: string) => void; onNotInterested: (id: string) => void }) {
+function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotInterested, onActive }: { onActive?: (id: string) => void; reel: Reel; isOwn?: boolean; onDelete?: (reel: Reel) => void; followingIds: string[]; onFollowed: (uid: string) => void; onNotInterested: (id: string) => void }) {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const prefs = usePrefs();
@@ -88,6 +89,13 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
   const [paused, setPaused] = useState(false);
   const [cover, setCover] = useState(true); // portrait video fills the screen like Instagram, wide video stays whole
   const barRef = useRef<HTMLDivElement>(null);
+  const activeAt = useRef<number | null>(null);
+  const endWatch = () => {
+    if (activeAt.current === null) return;
+    const dwell = Date.now() - activeAt.current; activeAt.current = null;
+    if (!isOwn) watched(reel, dwell, videoRef.current?.duration || 0);
+  };
+  useEffect(() => () => endWatch(), []);
   const [reveal, setReveal] = useState(false);
   const covered = !!reel.extra?.sensitive && !reveal && !isOwn;
   useEffect(() => {
@@ -149,11 +157,13 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
           if (entry.isIntersecting && entry.intersectionRatio > 0.6) {
             video.play().catch(() => {});
             setPaused(false);
+            if (activeAt.current === null) { activeAt.current = Date.now(); onActive?.(reel.id); }
             if (user && isCommunity && reel.userId && !viewTimer.current) {
               viewTimer.current = setTimeout(() => { markSeen(reel.id); recordReelView(reel.id, reel.userId!, user.uid); }, 1500);
             }
           } else {
             video.pause();
+            endWatch();
             if (entry.intersectionRatio < 0.05) { try { video.currentTime = 0; } catch { /* ignore */ } }
             if (viewTimer.current) {
               clearTimeout(viewTimer.current);
@@ -223,6 +233,7 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
 
   const toggleLike = () => {
     const next = !liked;
+    if (!isOwn) signal(reel, next ? SIG.like : -SIG.like);
 
     setLiked(next);
     localStorage.setItem(
@@ -406,7 +417,7 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
               {user && reel.userId && !isOwn && !followingIds.includes(reel.userId) && (
                 <button
                   onClick={async () => {
-                    onFollowed(reel.userId!);
+                    onFollowed(reel.userId!); signal(reel, SIG.follow);
                     const res = await followUser(user.uid, reel.userId!).catch(() => null);
                     if (res) notify(reel.userId!, user.uid, res === "requested" ? "request" : "follow");
                   }}
@@ -463,7 +474,7 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
         </div>
 
         {isCommunity && (
-          <button onClick={() => { if (!reel.extra?.commentsOff) setShowComments(true); }} className={`flex flex-col items-center ${reel.extra?.commentsOff ? "opacity-40" : ""}`} aria-label="Comments">
+          <button onClick={() => { if (!reel.extra?.commentsOff) setShowComments(true); signal(reel, SIG.comment); }} className={`flex flex-col items-center ${reel.extra?.commentsOff ? "opacity-40" : ""}`} aria-label="Comments">
             <span className="text-3xl drop-shadow-lg">💬</span>
             <span className="text-xs drop-shadow">{reel.extra?.commentsOff ? "Off" : compact(counts.comments)}</span>
           </button>
@@ -471,7 +482,7 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
 
         {isCommunity && (
           <button
-            onClick={() => setShowShare(true)}
+            onClick={() => { setShowShare(true); signal(reel, SIG.share); }}
             className="flex flex-col items-center"
             aria-label="Share"
           >
@@ -488,6 +499,7 @@ function ReelItem({ reel, isOwn, onDelete, followingIds, onFollowed, onNotIntere
             onClick={() => {
               if (heldSave.current) return;
               const next = toggleSaved(reel.id);
+              if (next && !isOwn) signal(reel, SIG.save);
               if (user) {
                 setSaveMarker(reel.id, user.uid, next);
                 setCounts((c) => ({ ...c, saves: Math.max(0, c.saves + (next ? 1 : -1)) }));
@@ -633,6 +645,15 @@ export default function Reels() {
 
   const [communityReels, setCommunityReels] = useState<Reel[]>([]);
   const [seed, setSeed] = useState(0);
+  const [tick, setTick] = useState(0); // bumps every few reels so the feed learns while you scroll
+  const frontier = useRef(0);
+  const shownIds = useRef<string[]>([]);
+  const lastSeed = useRef(0);
+  const actCount = useRef(0);
+  const onActive = (id: string) => {
+    frontier.current = Math.max(frontier.current, shownIds.current.indexOf(id));
+    if (++actCount.current % 4 === 0) setTick((n) => n + 1);
+  };
   const [privateOwners, setPrivateOwners] = useState<string[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [startId, setStartId] = useState<string | null>(() => {
@@ -727,17 +748,30 @@ export default function Reels() {
 
   // random order, fixed until the next refresh; the reel opened from a profile / just uploaded goes first
   const ordered = useMemo(() => {
-    const shuffled = rankForYou(communityReels.map((r) => ({ ...r, at: r.at || 0 })), followingIds) as Reel[];
+    let shuffled = rankForYou(communityReels.map((r) => ({ ...r, at: r.at || 0 })), followingIds, user?.uid) as Reel[];
+    if (lastSeed.current !== seed) { lastSeed.current = seed; frontier.current = 0; shownIds.current = []; actCount.current = 0; }
+    // keep what is already on screen (and the next 2) in place, only the reels further down are re-chosen from what you just did
+    if (shownIds.current.length && tick > 0) {
+      const keep = shownIds.current.slice(0, frontier.current + 3).map((id) => shuffled.find((r) => r.id === id)).filter(Boolean) as Reel[];
+      const ids = new Set(keep.map((r) => r.id));
+      shuffled = [...keep, ...shuffled.filter((r) => !ids.has(r.id))];
+    }
     if (startId) {
       const target =
         startId === "mine-latest"
           ? communityReels.find((r) => user && r.userId === user.uid)
           : communityReels.find((r) => r.id === startId);
-      if (target) return [target, ...shuffled.filter((r) => r.id !== target.id)];
+      if (target) { const o = [target, ...shuffled.filter((r) => r.id !== target.id)]; shownIds.current = o.map((r) => r.id); return o; }
     }
+    shownIds.current = shuffled.map((r) => r.id);
     return shuffled;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [communityReels, seed, startId, user?.uid, followingIds.length]);
+  }, [communityReels, seed, startId, user?.uid, followingIds.length, tick]);
+  // learn how well the newest reels are doing, then refresh the order below the current reel
+  useEffect(() => {
+    if (!communityReels.length) return;
+    warmQuality(communityReels.map((r) => ({ id: r.id, userId: r.userId, at: r.at || 0 }))).then((d) => { if (d) setTick((n) => n + 1); }).catch(() => {});
+  }, [communityReels.length, seed]);
   useEffect(() => {
     if (tab !== "trending") return;
     let on = true; setTrendIds(null);
@@ -808,7 +842,8 @@ export default function Reels() {
               onDelete={handleDelete}
               followingIds={followingIds}
               onFollowed={(uid) => setFollowingIds((f) => [...f, uid])}
-              onNotInterested={(id) => setPrefs({ notInterested: [...prefs.notInterested, id] })}
+              onActive={onActive}
+              onNotInterested={(id) => { const r = communityReels.find((x) => x.id === id); if (r) signal(r, SIG.no); setPrefs({ notInterested: [...prefs.notInterested, id] }); }}
             />
             {tab === "reels" && ads.length > 0 && (i + 1) % 4 === 0 && <AdItem ad={ads[Math.floor(i / 4) % ads.length]} />}
           </Fragment>
