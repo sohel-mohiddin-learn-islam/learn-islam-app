@@ -1,3 +1,4 @@
+import AdminNaats from "@/components/AdminNaats";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { collection, deleteField, doc, getCountFromServer, getDoc, getDocs, limit, query, updateDoc, where } from "firebase/firestore";
@@ -271,6 +272,7 @@ export default function Admin() {
 
       </>)}
       {tab === "content" && (<>
+      <AdminNaats />
       <h2 className="font-bold mt-8 mb-2">Weekly challenge ({weekIdOf()})</h2>
       <div className="rounded-2xl border border-border p-3 mb-3 space-y-2">
         <div className="flex gap-2">{(["quiz", "goal"] as const).map((k) => <button key={k} onClick={() => setCf({ ...cf, kind: k })} className={`flex-1 rounded-full py-2 font-semibold ${cf.kind === k ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{k === "quiz" ? "Question" : "Goal"}</button>)}</div>

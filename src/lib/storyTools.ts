@@ -66,12 +66,12 @@ export async function searchUsers(q: string): Promise<{ uid: string; name: strin
 }
 
 // ---- Naat library (the admin uploads tracks they have the right to share) ----
-export type Naat = { id: string; title: string; artist: string; url: string; license: string; ownerId?: string; ownerName?: string };
+export type Naat = { id: string; title: string; artist: string; url: string; license: string; ownerId?: string; ownerName?: string; lyrics?: string; createdAt?: number };
 
 export async function getNaats(): Promise<Naat[]> {
   try {
     const snap = await getDocs(collection(db, "naats"));
-    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) } as Naat)).sort((a, b) => a.title.localeCompare(b.title));
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) } as Naat)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || a.title.localeCompare(b.title));
   } catch {
     return [];
   }

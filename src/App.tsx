@@ -116,6 +116,7 @@ const Invites = lazy(() => import("@/pages/Invites"));
 const Memorize = lazy(() => import("@/pages/Memorize"));
 const Deeds = lazy(() => import("@/pages/Deeds"));
 const SubmitNaat = lazy(() => import("@/pages/SubmitNaat"));
+const Naats = lazy(() => import("@/pages/Naats"));
 const NaatTerms = lazy(() => import("@/pages/NaatTerms"));
 const queryClient = new QueryClient();
 
@@ -268,6 +269,7 @@ function Router() {
           <Route path="/admin-scholars" component={AdminScholars}/>
           <Route path="/scholar-invitation" component={ScholarInvitation}/>
           <Route path="/submit-naat" component={SubmitNaat}/>
+          <Route path="/naats" component={Naats}/>
           <Route path="/naat-terms" component={NaatTerms}/>
           <Route component={NotFound}/>
         </Switch>

@@ -500,6 +500,7 @@ export default function Settings() {
           <div>
             <Section title="Your account">
               <Row icon="📣" label="Ads (promote your reel)" onClick={() => setLocation("/ads")} />
+              <Row icon="🎵" label="Naat library" onClick={() => setLocation("/naats")} />
               <Row icon="🎙️" label="Submit your naat (₹50)" onClick={() => setLocation("/submit-naat")} />
               <Row icon="💚" label="My earnings (tips)" onClick={() => setLocation("/earnings")} />
               <Row icon="🔔" label="Reminders and language" onClick={() => setLocation("/notification-settings")} />
