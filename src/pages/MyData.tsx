@@ -40,6 +40,13 @@ export default function MyData() {
       {ota.phase === "downloading" && (
         <div className="rounded-xl bg-white/10 text-sm px-3 py-2"><p className="mb-1.5">⬇️ Downloading the new version in the background… you can keep using the app.</p><div className="h-2 rounded-full bg-white/15 overflow-hidden"><div className="h-full bg-emerald-400" style={{ width: `${Math.max(3, ota.pct)}%` }} /></div></div>
       )}
+      {(ota.phase === "downloading" || ota.phase === "error") && (
+        <div className="rounded-xl bg-white/5 text-xs px-3 py-2 text-white/70">
+          {ota.note && <p className="whitespace-pre-line mb-2">{ota.note}</p>}
+          <p className="mb-1.5">Update stuck? Download the full app once, then open the file to install over this one (your data stays).</p>
+          <a href="https://github.com/sohel-mohiddin-learn-islam/learn-islam-app/releases/download/apk-latest/learn-islam.apk" target="_blank" rel="noopener noreferrer" className="block text-center rounded-lg bg-white/15 py-2 font-semibold text-white">⬇️ Download full app (APK)</a>
+        </div>
+      )}
       {ota.phase === "ready" && (
         <div className="rounded-xl bg-emerald-500/15 text-sm px-3 py-2">
           <p className="text-emerald-300 font-semibold mb-2">✅ The new version is downloaded.</p>

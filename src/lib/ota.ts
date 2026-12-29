@@ -14,8 +14,8 @@ const native = () => Capacitor.isNativePlatform();
 let staged: { id: string } | null = null, checkP: Promise<OtaResult> | null = null, last = 0;
 type OtaResult = "none" | "ready" | "latest" | "downloading" | "busy" | "error" | "web";
 type Phase = "idle" | "checking" | "downloading" | "ready" | "latest" | "error";
-export type OtaState = { phase: Phase; pct: number; err: string };
-let st: OtaState = { phase: "idle", pct: 0, err: "" };
+export type OtaState = { phase: Phase; pct: number; err: string; note: string; since: number };
+let st: OtaState = { phase: "idle", pct: 0, err: "", note: "", since: 0 };
 const subs = new Set<(s: OtaState) => void>();
 const setSt = (p: Partial<OtaState>) => { st = { ...st, ...p }; subs.forEach((f) => f(st)); };
 export const otaState = () => st;
@@ -75,7 +75,7 @@ async function lookForUpdate(): Promise<OtaResult> {
     if (Number(l.build) <= BUILD) { setSt({ phase: "latest" }); return "latest"; }
     const info = await within(CapApp.getInfo(), 5000);
     if (Number(l.minNative || 0) > (parseInt(info.build) || 0)) { setSt({ phase: "latest" }); return "latest"; } // needs a newer APK, not an over-the-air update
-    setSt({ phase: "downloading", pct: 0 });
+    setSt({ phase: "downloading", pct: 0, note: "", since: Date.now() });
     downloadIt(l).catch(() => {});
     return "downloading";
   } catch {
@@ -107,16 +107,29 @@ async function downloadIt(l: any) {
       if (typeof l.mirror === "string" && l.mirror.startsWith(MIRROR)) urls.push(l.mirror);
       urls.push(l.url);
       let lastErr: any;
+      const notes: string[] = [];
+      const flush = () => setSt({ note: notes.join("\n") });
+      // find out which link this phone can really reach (shown on screen so a stuck update can be understood)
+      const probe = async (name: string, url: string) => {
+        const t0 = Date.now();
+        try {
+          const { CapacitorHttp } = await import("@capacitor/core");
+          const r = await within(CapacitorHttp.request({ url, method: "GET", headers: { Range: "bytes=0-1023" }, responseType: "blob", connectTimeout: 10000, readTimeout: 10000 } as any), 12000);
+          notes.push(`${name}: reachable (HTTP ${r?.status}, ${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+        } catch (e: any) { notes.push(`${name}: NOT reachable (${String(e?.message || e).slice(0, 60)})`); }
+        flush();
+      };
+      urls.forEach((u2, i) => { void probe(i === 0 && urls.length > 1 ? "Fast CDN" : "GitHub", u2); });
       for (let i = 0; i < urls.length && !b; i++) {
-        try { b = await fetchBundle(u, urls[i], i === 0 ? ver : `${ver}-${i}`, i < urls.length - 1 ? 45000 : 15 * 60000); } catch (e) { lastErr = e; setSt({ pct: 0 }); }
+        try { b = await fetchBundle(u, urls[i], i === 0 ? ver : `${ver}-${i}`, i < urls.length - 1 ? 45000 : 15 * 60000); } catch (e: any) { lastErr = e; notes.push(`Source ${i + 1} failed: ${String(e?.message || e).slice(0, 80)}`); flush(); setSt({ pct: 0 }); }
       }
       if (!b) throw lastErr || new Error("failed");
     }
     await within(u.next({ id: b.id }), 10000);
     staged = { id: b.id };
     setSt({ phase: "ready", pct: 100 });
-  } catch {
-    setSt({ phase: "error", err: "The download stopped (slow internet?). Tap “Check for updates” to try again." });
+  } catch (e) {
+    setSt({ phase: "error", err: `The download stopped (${String((e as any)?.message || "slow internet").slice(0, 80)}). Tap “Check for updates” to try again, or download the full app below.` });
   }
 }
 
