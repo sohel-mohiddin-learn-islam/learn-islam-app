@@ -1,4 +1,5 @@
 import AdminNaats from "@/components/AdminNaats";
+import AdminUser360, { ExportAllUsers } from "@/components/AdminUser360";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { collection, deleteField, doc, getCountFromServer, getDoc, getDocs, limit, query, updateDoc, where } from "firebase/firestore";
@@ -152,6 +153,7 @@ export default function Admin() {
   if (!user) { setLocation("/login"); return null; }
   if (!isAdmin) return <div className="p-8 text-center text-foreground/60">This page is only for the admin.</div>;
 
+  const [deep, setDeep] = useState<U | null>(null);
   const Row = ({ u }: { u: U }) => (
     <div className="flex items-center gap-3 py-2">
       <span className="w-10 h-10 rounded-full bg-muted overflow-hidden flex items-center justify-center shrink-0">{u.photo ? <img loading="lazy" decoding="async" src={u.photo} alt="" className="w-full h-full object-cover" /> : "👤"}</span>
@@ -159,6 +161,7 @@ export default function Admin() {
       <button disabled={busy === u.uid} onClick={() => setTick(u, !u.verified)} className={`px-3 py-1.5 rounded-full text-sm font-semibold ${u.verified ? "bg-red-500/15 text-red-500" : "bg-primary text-primary-foreground"}`}>
         {busy === u.uid ? "…" : u.verified ? "Remove tick" : "Give tick"}
       </button>
+      <button onClick={() => setDeep(u)} className="px-2.5 py-1.5 rounded-full text-sm bg-muted" aria-label="All data">📂</button>
       <button onClick={() => toggleScholar(u)} className="px-2.5 py-1.5 rounded-full text-sm bg-muted">{scholars.some((s) => s.uid === u.uid) ? "🎓 Remove" : "🎓 Scholar"}</button>
     </div>
   );
@@ -175,7 +178,9 @@ export default function Admin() {
           <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm ${tab === k ? "bg-primary text-primary-foreground font-semibold" : "bg-muted"}`}>{l}{n > 0 && <span className="ml-1.5 rounded-full bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5">{n}</span>}</button>
         ))}
       </div>
+      {deep && <AdminUser360 uid={deep.uid} name={deep.name} onClose={() => setDeep(null)} />}
       {tab === "people" && (<>
+      <ExportAllUsers />
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a name, or paste a user ID / profile link" className="w-full bg-muted rounded-full px-4 py-2.5 outline-none mb-2" />
       <div className="divide-y divide-border">{results.map((u) => <Row key={u.uid} u={u} />)}</div>
       {q.trim() && !results.length && <p className="text-sm text-foreground/50 py-3">No accounts found. Names match from the first letters.</p>}
