@@ -35,7 +35,7 @@ export default function AdminUser360({ uid, name, onClose }: { uid: string; name
               {d.sections.filter((x) => x.count).map((x) => <span key={x.key} className="rounded-full bg-muted px-2 py-0.5 text-xs">{x.icon} {x.count}</span>)}
             </div>
             <div className="flex gap-2 mt-3">
-              <button onClick={() => setLocation(`/profile/${uid}`)} className="flex-1 rounded-full bg-muted py-2 text-sm font-semibold">Open profile</button>
+              <button onClick={() => setLocation(`/user/${uid}`)} className="flex-1 rounded-full bg-muted py-2 text-sm font-semibold">Open profile</button>
               <button onClick={() => saveText(`user-${(p.displayName || uid).toString().replace(/\W+/g, "_")}.txt`, user360Text(d))} className="flex-1 rounded-full bg-primary text-primary-foreground py-2 text-sm font-semibold">⬇️ Save full report</button>
             </div>
           </div>

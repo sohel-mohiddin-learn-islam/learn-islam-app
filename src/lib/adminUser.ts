@@ -16,9 +16,9 @@ async function q(col: string, field: string, uid: string, max = 200) {
 type Def = { key: string; title: string; icon: string; run: (uid: string) => Promise<{ at?: number; text: string; link?: string }[]> };
 
 const DEFS: Def[] = [
-  { key: "posts", title: "Reels and posts", icon: "🎬", run: async (u) => (await q("posts", "userId", u, 300)).map((p) => ({ at: p.createdAt || p.at, text: `${s(p.caption || p.title || "(no caption)")}${p.isPrivate ? " · private" : ""}`, link: `/reels?post=${p.id}` })) },
-  { key: "follows_out", title: "Follows (people they follow)", icon: "➡️", run: async (u) => (await q("follows", "followerId", u, 500)).map((f) => ({ at: f.createdAt, text: `followed ${s(f.followingName || f.followingId)}`, link: `/profile/${f.followingId}` })) },
-  { key: "follows_in", title: "Followers", icon: "⬅️", run: async (u) => (await q("follows", "followingId", u, 500)).map((f) => ({ at: f.createdAt, text: `followed by ${s(f.followerName || f.followerId)}`, link: `/profile/${f.followerId}` })) },
+  { key: "posts", title: "Reels and posts", icon: "🎬", run: async (u) => (await q("posts", "userId", u, 300)).map((p) => ({ at: p.createdAt || p.at, text: `${s(p.caption || p.title || "(no caption)")}${p.isPrivate ? " · private" : ""}`, link: `/reels?reel=${p.id}` })) },
+  { key: "follows_out", title: "Follows (people they follow)", icon: "➡️", run: async (u) => (await q("follows", "followerId", u, 500)).map((f) => ({ at: f.createdAt, text: `followed ${s(f.followingName || f.followingId)}`, link: `/user/${f.followingId}` })) },
+  { key: "follows_in", title: "Followers", icon: "⬅️", run: async (u) => (await q("follows", "followingId", u, 500)).map((f) => ({ at: f.createdAt, text: `followed by ${s(f.followerName || f.followerId)}`, link: `/user/${f.followerId}` })) },
   { key: "tips_sent", title: "Tips sent", icon: "💚", run: async (u) => (await q("tips", "fromId", u)).map((x) => ({ at: x.createdAt, text: `tip to ${s(x.toName || x.toId)}${money(x.amount)}` })) },
   { key: "tips_got", title: "Tips received", icon: "💰", run: async (u) => (await q("tips", "toId", u)).map((x) => ({ at: x.createdAt, text: `tip from ${s(x.fromName || x.fromId)}${money(x.amount)}` })) },
   { key: "payouts", title: "Payout requests", icon: "🏦", run: async (u) => (await q("payouts", "uid", u)).map((x) => ({ at: x.createdAt, text: `payout ${x.status || ""}${money(x.amount)}` })) },
@@ -28,7 +28,7 @@ const DEFS: Def[] = [
   { key: "products", title: "Products listed", icon: "🏷️", run: async (u) => (await q("products", "sellerId", u)).map((x) => ({ at: x.createdAt, text: `${s(x.title)} · ${x.status || ""}${money(x.price)}` })) },
   { key: "tickets", title: "Tickets bought (paid classes/events)", icon: "🎟️", run: async (u) => (await q("tickets", "uid", u)).map((x) => ({ at: x.createdAt, text: `${s(x.title || x.eventTitle || x.eventId)}${money(x.amount)}` })) },
   { key: "pk", title: "Pakistan payments", icon: "🇵🇰", run: async (u) => (await q("manualPayments", "uid", u)).map((x) => ({ at: x.createdAt, text: `${s(x.kind || x.targetId)} · ${x.status || ""}${money(x.amount)}` })) },
-  { key: "classes", title: "Classes they teach", icon: "🏫", run: async (u) => (await q("classes", "teacherId", u, 60)).map((x) => ({ at: x.createdAt, text: `${s(x.title || x.name)}`, link: `/class/${x.id}` })) },
+  { key: "classes", title: "Classes they teach", icon: "🏫", run: async (u) => (await q("classes", "teacherId", u, 60)).map((x) => ({ at: x.createdAt, text: `${s(x.title || x.name)}`, link: `/school/class/${x.id}` })) },
   { key: "certs", title: "Certificates earned", icon: "🎓", run: async (u) => (await q("certificates", "studentUid", u, 100)).map((x) => ({ at: x.issuedAt || x.createdAt, text: `${s(x.courseName)} · ${s(x.schoolName)}` })) },
   { key: "exams", title: "Exams created", icon: "📝", run: async (u) => (await q("exams", "teacherId", u, 100)).map((x) => ({ at: x.createdAt, text: `${s(x.title)} · ${x.status || ""}` })) },
   { key: "bookings", title: "1-to-1 bookings (as student)", icon: "📅", run: async (u) => (await q("bookings", "studentId", u, 100)).map((x) => ({ at: x.createdAt, text: `with ${s(x.scholarName || x.scholarId)} · ${x.status || ""}` })) },
